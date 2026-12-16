@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+ "encoding/xml"
 	"errors"
 	"io"
 	"log"
@@ -11,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"time"
+ "golang.org/x/crypto/bcrypt"
 )
 
 type config struct {
