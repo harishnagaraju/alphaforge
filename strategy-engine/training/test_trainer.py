@@ -8,7 +8,7 @@ class MetricsTests(unittest.TestCase):
         self.assertAlmostEqual(profit_factor(np.array([0.02, -0.01, 0.03])), 5.0)
 
     def test_profit_factor_without_losses(self):
-        self.assertTrue(np.isinf(profit_factor(np.array([0.01, 0.02]))))
+        self.assertEqual(profit_factor(np.array([0.01, 0.02])), 999.0)
 
     def test_drawdown(self):
         self.assertAlmostEqual(max_drawdown(np.array([0.10, -0.20])), -0.12, places=8)

@@ -27,7 +27,7 @@ REQUIRED = ("timestamp", "segment", "symbol", "forward_return", "round_trip_cost
 def profit_factor(values: np.ndarray) -> float:
     gains = float(values[values > 0].sum())
     losses = float(-values[values < 0].sum())
-    return gains / losses if losses > 0 else (math.inf if gains > 0 else 0.0)
+    return gains / losses if losses > 0 else (999.0 if gains > 0 else 0.0)
 
 
 def max_drawdown(values: np.ndarray) -> float:
