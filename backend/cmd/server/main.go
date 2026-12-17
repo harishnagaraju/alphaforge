@@ -120,22 +120,7 @@ func (s *server) research(w http.ResponseWriter, r *http.Request) {
 
 func defaultString(v, fallback string) string { if strings.TrimSpace(v)=="" { return fallback }; return v }
 
-func (s *server) news(w http.ResponseWriter, r *http.Request) {
-	feeds := strings.Split(os.Getenv("NEWS_RSS_URLS"),",")
-	type item struct { Title string `json:"title"`; Link string `json:"link"`; Published string `json:"published"`; Source string `json:"source"` }
-	items := make([]item,0)
-	client := &http.Client{Timeout:8*time.Second}
-	for _, feed := range feeds {
-		feed = strings.TrimSpace(feed); if feed=="" { continue }
-		req, err := http.NewRequestWithContext(r.Context(),http.MethodGet,feed,nil); if err != nil { continue }
-		resp, err := client.Do(req); if err != nil { continue }
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body,2<<20)); resp.Body.Close()
-		if readErr != nil || resp.StatusCode<200 || resp.StatusCode>=300 { continue }
-		// RSS/Atom parsing is implemented in the next news-engine increment.
-		_ = body
-	}
-	writeJSON(w,http.StatusOK,map[string]any{"items":items,"configuredFeeds":len(items),"message":"RSS feed parser is being added; configure NEWS_RSS_URLS with trusted feed URLs."})
-}
+func (s *server) news(w http.ResponseWriter, r *http.Request) { serveNews(w,r) }
 
 func main() {
 	cfg := loadConfig()
