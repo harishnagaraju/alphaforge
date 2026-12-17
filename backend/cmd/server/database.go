@@ -106,15 +106,11 @@ CREATE TABLE IF NOT EXISTS password_reset_otps (
  daily_count INTEGER NOT NULL DEFAULT 1
 );
 CREATE INDEX IF NOT EXISTS idx_password_reset_otp_expiry ON password_reset_otps(expires_at);
-INSERT INTO schema_migrations(version) VALUES (7) ON CONFLICT (version) DO NOTHING;
-CREATE TABLE IF NOT EXISTS password_reset_tokens (
- user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
- token_hash BYTEA NOT NULL UNIQUE,
- expires_at TIMESTAMPTZ NOT NULL,
- created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_password_reset_expiry ON password_reset_tokens(expires_at);
+DROP TABLE IF EXISTS password_reset_tokens;
 INSERT INTO schema_migrations(version) VALUES (6) ON CONFLICT (version) DO NOTHING;
+INSERT INTO schema_migrations(version) VALUES (7) ON CONFLICT (version) DO NOTHING;
+/* legacy email reset table removed */
+/* Email-based reset tokens are no longer used. */
 `
  _, err := db.ExecContext(ctx, schema)
  if err != nil { return fmt.Errorf("apply PostgreSQL schema: %w", err) }
