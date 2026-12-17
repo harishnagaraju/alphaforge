@@ -41,19 +41,15 @@ func(s *server)requestPasswordResetOTP(w http.ResponseWriter,r *http.Request) {
  otp,err:=generateOTP();if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not create verification code"});return}
  digest:=otpDigest(userID,otp,s.cfg.jwtSecret)
  var inserted int64
- err=s.db.QueryRowContext(r.Context(),`INSERT INTO password_reset_otps(user_id,otp_hash,expires_at,attempts,last_sent_at)
- VALUES($1,$2,NOW()+INTERVAL '5 minutes',0,NOW())
- ON CONFLICT(user_id) DO UPDATE SET otp_hash=EXCLUDED.otp_hash,expires_at=EXCLUDED.expires_at,attempts=0,last_sent_at=NOW(),created_at=NOW()
+ err=s.db.QueryRowContext(r.Context(),`INSERT INTO password_reset_otps(user_id,otp_hash,expires_at,attempts,last_sent_at,window_started_at,daily_count)
+ VALUES($1,$2,NOW()+INTERVAL '5 minutes',0,NOW(),NOW(),1)
+ ON CONFLICT(user_id) DO UPDATE SET otp_hash=EXCLUDED.otp_hash,expires_at=EXCLUDED.expires_at,attempts=0,last_sent_at=NOW(),
+ daily_count=CASE WHEN password_reset_otps.window_started_at < NOW()-INTERVAL '24 hours' THEN 1 ELSE password_reset_otps.daily_count+1 END,
+ window_started_at=CASE WHEN password_reset_otps.window_started_at < NOW()-INTERVAL '24 hours' THEN NOW() ELSE password_reset_otps.window_started_at END
  WHERE password_reset_otps.last_sent_at < NOW()-INTERVAL '60 seconds'
- AND password_reset_otps.created_at < NOW()-INTERVAL '24 hours'
+ AND (password_reset_otps.window_started_at < NOW()-INTERVAL '24 hours' OR password_reset_otps.daily_count < 5)
  RETURNING user_id`,userID,digest).Scan(&inserted)
- if err==sql.ErrNoRows {
-  // If the previous OTP was sent recently, the cooldown is active. Expired daily counters are reset below.
-  var recent bool
-  _=s.db.QueryRowContext(r.Context(),`SELECT EXISTS(SELECT 1 FROM password_reset_otps WHERE user_id=$1 AND last_sent_at>NOW()-INTERVAL '60 seconds')`,userID).Scan(&recent)
-  if recent {writeJSON(w,200,generic);return}
-  err=s.db.QueryRowContext(r.Context(),`UPDATE password_reset_otps SET otp_hash=$2,expires_at=NOW()+INTERVAL '5 minutes',attempts=0,last_sent_at=NOW(),created_at=NOW() WHERE user_id=$1 AND last_sent_at<=NOW()-INTERVAL '60 seconds' RETURNING user_id`,userID,digest).Scan(&inserted)
- }
+ if err==sql.ErrNoRows { writeJSON(w,200,generic);return }
  if err!=nil {writeJSON(w,500,map[string]string{"error":"Could not create verification request"});return}
  if err=s.sendWhatsAppOTP(r.Context(),phone,otp);err!=nil {
   _,_=s.db.ExecContext(r.Context(),`DELETE FROM password_reset_otps WHERE user_id=$1`,userID)
