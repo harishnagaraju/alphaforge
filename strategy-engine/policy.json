@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "mode": "RESEARCH_AND_PAPER_ONLY",
+  "execution_enabled": false,
+  "equity": {
+    "net_profit_target_per_position": 0.06,
+    "target_exit_fraction": 1.0,
+    "decision_window_trading_sessions": 5,
+    "force_purchase_after_decision_window": false,
+    "automatic_routine_stop_loss": false,
+    "red_flag_auto_sell": false,
+    "red_flag_requires_owner_decision": true,
+    "provisional_allocation_limits": {
+      "max_single_stock_fraction_of_total_capital": 0.20,
+      "max_sector_fraction_of_total_capital": 0.30,
+      "max_deployed_fraction_of_total_capital": 0.80,
+      "minimum_cash_reserve_fraction": 0.20,
+      "status": "PROVISIONAL_RESEARCH_DEFAULTS_REQUIRE_BACKTEST_CALIBRATION"
+    },
+    "target_cost_model": "round_trip_cost_bps_on_entry_notional; include broker charges, exchange charges, taxes, statutory levies and conservative slippage estimates",
+    "red_flag_action": "ALERT_AND_REQUEST_OWNER_DECISION; NO_AUTOMATIC_SELL"
+  },
+  "derivatives": {
+    "net_profit_target_on_allocated_trade_capital": 0.06,
+    "target_exit_fraction_of_combined_position": 1.0,
+    "allowed_underlyings": ["BANKNIFTY", "SENSEX"],
+    "preferred_expiry_days": [20, 40],
+    "max_new_trade_entries_per_calendar_month": 2,
+    "require_protective_hedge": true,
+    "require_verified_combined_payoff_and_max_loss": true,
+    "reject_unhedged_futures_or_naked_short_options": true,
+    "ai_selects_call_or_put_side_from_market_regime": true,
+    "max_loss_must_fit_allocated_derivatives_capital": true,
+    "margin_must_fit_allocated_derivatives_capital": true
+  },
+  "safety": {
+    "reject_stale_or_incomplete_market_data": true,
+    "reject_unverified_instrument_contract_specification": true,
+    "reject_missing_transaction_cost_estimates": true,
+    "derivatives_emergency_risk_controls": true,
+    "manual_kill_switch": true,
+    "live_broker_orders": false
+  }
+}
