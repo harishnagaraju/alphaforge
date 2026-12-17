@@ -96,6 +96,16 @@ CREATE TABLE IF NOT EXISTS paper_orders (
 CREATE INDEX IF NOT EXISTS idx_paper_orders_user ON paper_orders(user_id,created_at DESC);
 INSERT INTO schema_migrations(version) VALUES (4) ON CONFLICT (version) DO NOTHING;
 INSERT INTO schema_migrations(version) VALUES (5) ON CONFLICT (version) DO NOTHING;
+CREATE TABLE IF NOT EXISTS phone_verification_otps (
+ phone_e164 TEXT PRIMARY KEY,
+ otp_hash BYTEA NOT NULL,
+ expires_at TIMESTAMPTZ NOT NULL,
+ attempts INTEGER NOT NULL DEFAULT 0,
+ last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ daily_count INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_phone_verification_expiry ON phone_verification_otps(expires_at);
 CREATE TABLE IF NOT EXISTS password_reset_otps (
  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  otp_hash BYTEA NOT NULL,
