@@ -22,7 +22,31 @@ type otpRequest struct {
  Password string `json:"password"`
 }
 func phoneOTPDigest(phone,otp,secret string) []byte { mac:=hmac.New(sha256.New,[]byte(secret));_,_=mac.Write([]byte("alphaforge-phone-verification:"+phone+":"+otp));return mac.Sum(nil) }
-var phoneE164Pattern=regexp.MustCompile(`^\\+[1-9][0-9]{7,14}$`)
+var phoneE164Pattern=regexp.MustCompile(`^\+[1-9][0-9]{7,14}package main
+
+import (
+ "context"
+ "crypto/hmac"
+ "crypto/rand"
+ "crypto/sha256"
+ "database/sql"
+ "encoding/json"
+ "fmt"
+ "io"
+ "math/big"
+ "net/http"
+ "regexp"
+ "strings"
+ "time"
+)
+
+type otpRequest struct {
+ Phone string `json:"phone"`
+ OTP string `json:"otp"`
+ Password string `json:"password"`
+}
+func phoneOTPDigest(phone,otp,secret string) []byte { mac:=hmac.New(sha256.New,[]byte(secret));_,_=mac.Write([]byte("alphaforge-phone-verification:"+phone+":"+otp));return mac.Sum(nil) }
+var phoneE164Pattern=)
 func normalizePhone(v string) string { return strings.TrimSpace(v) }
 func validPhone(v string) bool { return phoneE164Pattern.MatchString(v) }
 func generateOTP() (string,error) {
