@@ -60,3 +60,8 @@ Alert rules remain stored but are not evaluated or delivered yet. No separate li
 - `NEWS_RSS_URLS` (comma-separated HTTP(S) feed URLs)
 
 News sentiment is a simple keyword heuristic, not verified financial analysis. No separate live NSE data feed is planned: live quotes and market data belong to ICICI Breeze in V6.0. Live broker orders must remain disabled until the Breeze session lifecycle and order safeguards are verified.
+
+
+### Password recovery
+
+Password reset uses `POST /api/v1/auth/password-reset/request` and `POST /api/v1/auth/password-reset/confirm`. Configure `SMTP_HOST`, `SMTP_PORT` (normally 587), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, and `PUBLIC_APP_URL` to enable email delivery. Reset links contain a cryptographically random one-time token, expire after 30 minutes, and only the SHA-256 token hash is stored in PostgreSQL. The request endpoint returns the same message for known and unknown email addresses. SMTP must support STARTTLS on the configured port.
