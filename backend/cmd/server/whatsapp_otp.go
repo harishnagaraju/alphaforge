@@ -164,7 +164,7 @@ func (s *server) verifyPasswordResetOTP(w http.ResponseWriter, r *http.Request) 
 
 func (s *server) sendWhatsAppOTP(ctx context.Context, to, otp string) error {
 	version := s.cfg.whatsappGraphVersion
-	if version == "" { version = "v23.0" }
+	if version == "" { version = "v27.0" }
 	payload := map[string]any{
 		"messaging_product": "whatsapp",
 		"to": strings.TrimPrefix(to, "+"),
@@ -172,7 +172,10 @@ func (s *server) sendWhatsAppOTP(ctx context.Context, to, otp string) error {
 		"template": map[string]any{
 			"name": s.cfg.whatsappTemplate,
 			"language": map[string]string{"code": defaultString(s.cfg.whatsappTemplateLanguage, "en_US")},
-			"components": []any{map[string]any{"type": "body", "parameters": []any{map[string]string{"type": "text", "text": otp}}}},
+			"components": []any{
+				map[string]any{"type": "body", "parameters": []any{map[string]string{"type": "text", "text": otp}}},
+				map[string]any{"type": "button", "sub_type": "url", "index": "0", "parameters": []any{map[string]string{"type": "text", "text": otp}}},
+			},
 		},
 	}
 	raw, err := json.Marshal(payload)
