@@ -21,6 +21,7 @@ type otpRequest struct {
  OTP string `json:"otp"`
  Password string `json:"password"`
 }
+func phoneOTPDigest(phone,otp,secret string) []byte { mac:=hmac.New(sha256.New,[]byte(secret));_,_=mac.Write([]byte("alphaforge-phone-verification:"+phone+":"+otp));return mac.Sum(nil) }
 var phoneE164Pattern=regexp.MustCompile(`^\\+[1-9][0-9]{7,14}$`)
 func normalizePhone(v string) string { return strings.TrimSpace(v) }
 func validPhone(v string) bool { return phoneE164Pattern.MatchString(v) }
@@ -30,6 +31,29 @@ func generateOTP() (string,error) {
 }
 func otpDigest(userID int64,otp,secret string) []byte {
  mac:=hmac.New(sha256.New,[]byte(secret));_,_=mac.Write([]byte(fmt.Sprintf("alphaforge-password-reset:%d:%s",userID,otp)));return mac.Sum(nil)
+}
+func(s *server)requestRegistrationPhoneOTP(w http.ResponseWriter,r *http.Request) {
+ generic:=map[string]string{"message":"If this number can be used, a verification code will be sent on WhatsApp."}
+ if s.db==nil||len(s.cfg.jwtSecret)<32||s.cfg.whatsappToken==""||s.cfg.whatsappPhoneNumberID==""||s.cfg.whatsappTemplate=="" {writeJSON(w,503,map[string]string{"error":"WhatsApp verification is not configured"});return}
+ var in otpRequest;if !decodeBody(w,r,&in){return};phone:=normalizePhone(in.Phone)
+ if !validPhone(phone){writeJSON(w,200,generic);return}
+ var exists bool;_=s.db.QueryRowContext(r.Context(),`SELECT EXISTS(SELECT 1 FROM users WHERE phone_e164=$1)`,phone).Scan(&exists)
+ if exists{writeJSON(w,200,generic);return}
+ otp,err:=generateOTP();if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not create verification code"});return}
+ digest:=phoneOTPDigest(phone,otp,s.cfg.jwtSecret)
+ var inserted string
+ err=s.db.QueryRowContext(r.Context(),`INSERT INTO phone_verification_otps(phone_e164,otp_hash,expires_at,attempts,last_sent_at,window_started_at,daily_count)
+ VALUES($1,$2,NOW()+INTERVAL '5 minutes',0,NOW(),NOW(),1)
+ ON CONFLICT(phone_e164) DO UPDATE SET otp_hash=EXCLUDED.otp_hash,expires_at=EXCLUDED.expires_at,attempts=0,last_sent_at=NOW(),
+ daily_count=CASE WHEN phone_verification_otps.window_started_at<NOW()-INTERVAL '24 hours' THEN 1 ELSE phone_verification_otps.daily_count+1 END,
+ window_started_at=CASE WHEN phone_verification_otps.window_started_at<NOW()-INTERVAL '24 hours' THEN NOW() ELSE phone_verification_otps.window_started_at END
+ WHERE phone_verification_otps.last_sent_at<NOW()-INTERVAL '60 seconds'
+ AND (phone_verification_otps.window_started_at<NOW()-INTERVAL '24 hours' OR phone_verification_otps.daily_count<5)
+ RETURNING phone_e164`,phone,digest).Scan(&inserted)
+ if err==sql.ErrNoRows{writeJSON(w,200,generic);return}
+ if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not create verification request"});return}
+ if err=s.sendWhatsAppOTP(r.Context(),phone,otp);err!=nil{_,_=s.db.ExecContext(r.Context(),`DELETE FROM phone_verification_otps WHERE phone_e164=$1`,phone);writeJSON(w,503,map[string]string{"error":"WhatsApp could not deliver the verification code"});return}
+ writeJSON(w,200,generic)
 }
 func(s *server)requestPasswordResetOTP(w http.ResponseWriter,r *http.Request) {
  generic:=map[string]string{"message":"If this mobile number is registered, an OTP will be sent on WhatsApp."}
