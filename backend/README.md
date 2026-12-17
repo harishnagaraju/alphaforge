@@ -27,7 +27,15 @@ Set `DATABASE_URL` to enable PostgreSQL. Startup connects with a short timeout, 
 
 Schema migration: `migrations/001_bhavcopy.sql`. The server applies the same initial schema automatically. Leave `DATABASE_URL` unset to use the in-memory development store.
 
-## Portfolio and alerts (V5 groundwork)\n\nWith PostgreSQL enabled, portfolio endpoints persist holdings and alert rules per workspace. Send an `X-Workspace-ID` header (1-80 alphanumeric, dot, underscore or hyphen characters) to every portfolio request. Holdings are upserted by workspace, symbol and exchange. Alert conditions supported: `price_above`, `price_below`, `volume_multiple`, `change_percent_above`, `change_percent_below`. Alert rules are stored and can be enabled/disabled or deleted; they are not evaluated or sent as notifications until ICICI Breeze market data is implemented in V6. The API currently has no user authentication/authorization; workspace IDs are only data partition keys, not security credentials. Do not expose these routes publicly or store real user portfolios until authentication and ownership checks are implemented.\n\n## Configuration
+## Authentication and portfolio ownership
+
+Set `JWT_SECRET` to a random value of at least 32 characters. Authentication requires PostgreSQL. Registration is closed unless `REGISTRATION_INVITE_CODE` is configured; send the matching value in the `X-Registration-Invite` header to `POST /api/v1/auth/register`. Passwords must be 12-128 characters and are stored as salted PBKDF2-HMAC-SHA256 hashes. Login returns a 12-hour HS256 bearer token. Use `Authorization: Bearer <token>` for `GET /api/v1/auth/me` and all portfolio routes. Portfolio ownership is derived from the verified token subject; client-supplied workspace IDs are ignored. Tokens are stateless, so logout is performed by discarding the token client-side.
+
+Routes: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, plus authenticated holdings and alert CRUD routes. Keep the JWT secret and registration invite private, use HTTPS, and rotate the JWT secret to invalidate all active sessions. Registration is intentionally invite-only; there is no public account creation by default.
+
+Alert rules remain stored but are not evaluated or sent as notifications until ICICI Breeze market data is implemented in V6. Live quotes and market data belong to Breeze; no separate live NSE feed is planned.
+
+## Configuration
 
 - `ADDR` (default `:8080`)
 - `FRONTEND_ORIGIN` (optional exact CORS origin)

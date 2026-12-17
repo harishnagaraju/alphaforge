@@ -4,6 +4,7 @@ import (
  "database/sql"
  "encoding/json"
  "errors"
+ "fmt"
  "net/http"
  "strconv"
  "strings"
@@ -45,15 +46,12 @@ type alertInput struct {
  Note string `json:"note"`
 }
 func portfolioModuleStatus(db *sql.DB) string { if db==nil{return "requires_postgresql"};return "available" }
-func workspaceID(r *http.Request)(string,error){
- id:=strings.TrimSpace(r.Header.Get("X-Workspace-ID"))
- if id==""||len(id)>80{return "",errors.New("X-Workspace-ID header is required (1-80 characters)")}
- for _,r:=range id {if !(unicode.IsLetter(r)||unicode.IsDigit(r)||r=='-'||r=='_'||r=='.'){return "",errors.New("workspace ID contains unsupported characters")}}
- return id,nil
-}
+type authContextKey struct{}
 func (s *server) requirePortfolio(w http.ResponseWriter,r *http.Request)(string,bool){
  if s.db==nil{writeJSON(w,http.StatusServiceUnavailable,map[string]string{"error":"Portfolio storage requires PostgreSQL. Configure DATABASE_URL."});return "",false}
- id,err:=workspaceID(r);if err!=nil{writeJSON(w,http.StatusBadRequest,map[string]string{"error":err.Error()});return "",false};return id,true
+ claims,ok:=r.Context().Value(authContextKey{}).(tokenClaims)
+ if !ok||claims.UserID<=0{writeJSON(w,http.StatusUnauthorized,map[string]string{"error":"Authentication required"});return "",false}
+ return fmt.Sprintf("user:%d",claims.UserID),true
 }
 func normalizeSymbol(v string)(string,error){
  v=strings.ToUpper(strings.TrimSpace(v));if len(v)<1||len(v)>30{return "",errors.New("symbol must be 1-30 characters")}
@@ -69,7 +67,7 @@ func (s *server) listHoldings(w http.ResponseWriter,r *http.Request){
  if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not load holdings"});return};defer rows.Close()
  out:=[]holding{};for rows.Next(){var h holding;if err:=rows.Scan(&h.ID,&h.Symbol,&h.Exchange,&h.Quantity,&h.AverageCost,&h.Notes,&h.CreatedAt,&h.UpdatedAt);err!=nil{writeJSON(w,500,map[string]string{"error":"Could not read holdings"});return};out=append(out,h)}
  if err:=rows.Err();err!=nil{writeJSON(w,500,map[string]string{"error":"Could not read holdings"});return}
- writeJSON(w,200,map[string]any{"workspaceId":workspace,"items":out,"count":len(out),"valuation":"market price unavailable until ICICI Breeze V6"})
+ writeJSON(w,200,map[string]any{"owner":"authenticated-user","items":out,"count":len(out),"valuation":"market price unavailable until ICICI Breeze V6"})
 }
 func (s *server) createHolding(w http.ResponseWriter,r *http.Request){
  workspace,ok:=s.requirePortfolio(w,r);if !ok{return};var in holdingInput;if !decodeBody(w,r,&in){return}

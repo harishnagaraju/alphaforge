@@ -15,11 +15,11 @@ import (
  "time"
 )
 
-type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL string }
+type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode string }
 func loadConfig() config {
  addr:=os.Getenv("ADDR"); if addr=="" {addr=":8080"}
  model:=os.Getenv("OPENROUTER_MODEL"); if model=="" {model="google/gemini-2.5-flash"}
- return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL")}
+ return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE")}
 }
 type server struct { cfg config; httpClient *http.Client; db *sql.DB; scannerMu sync.Mutex; scanner *scannerStore }
 func(s *server)routes()http.Handler{
@@ -30,25 +30,28 @@ func(s *server)routes()http.Handler{
  mux.HandleFunc("GET /api/v1/news",s.news)
  mux.HandleFunc("POST /api/v1/scanner/import",s.importBhavcopy)
  mux.HandleFunc("GET /api/v1/scanner",s.scan)
- mux.HandleFunc("GET /api/v1/portfolio/holdings",s.listHoldings)
- mux.HandleFunc("POST /api/v1/portfolio/holdings",s.createHolding)
- mux.HandleFunc("DELETE /api/v1/portfolio/holdings/{id}",s.deleteHolding)
- mux.HandleFunc("GET /api/v1/portfolio/alerts",s.listAlerts)
- mux.HandleFunc("POST /api/v1/portfolio/alerts",s.createAlert)
- mux.HandleFunc("PATCH /api/v1/portfolio/alerts/{id}",s.updateAlert)
- mux.HandleFunc("DELETE /api/v1/portfolio/alerts/{id}",s.deleteAlert)
+ mux.HandleFunc("POST /api/v1/auth/register",s.register)
+ mux.HandleFunc("POST /api/v1/auth/login",s.login)
+ mux.Handle("GET /api/v1/auth/me",s.authRequired(http.HandlerFunc(s.me)))
+ mux.Handle("GET /api/v1/portfolio/holdings",s.authRequired(http.HandlerFunc(s.listHoldings)))
+ mux.Handle("POST /api/v1/portfolio/holdings",s.authRequired(http.HandlerFunc(s.createHolding)))
+ mux.Handle("DELETE /api/v1/portfolio/holdings/{id}",s.authRequired(http.HandlerFunc(s.deleteHolding)))
+ mux.Handle("GET /api/v1/portfolio/alerts",s.authRequired(http.HandlerFunc(s.listAlerts)))
+ mux.Handle("POST /api/v1/portfolio/alerts",s.authRequired(http.HandlerFunc(s.createAlert)))
+ mux.Handle("PATCH /api/v1/portfolio/alerts/{id}",s.authRequired(http.HandlerFunc(s.updateAlert)))
+ mux.Handle("DELETE /api/v1/portfolio/alerts/{id}",s.authRequired(http.HandlerFunc(s.deleteAlert)))
  return s.cors(mux)
 }
 func(s *server)cors(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
  origin:=r.Header.Get("Origin")
- if origin!=""&&(s.cfg.frontendOrigin==""||origin==s.cfg.frontendOrigin){w.Header().Set("Access-Control-Allow-Origin",origin);w.Header().Set("Vary","Origin");w.Header().Set("Access-Control-Allow-Headers","Authorization, Content-Type, X-Workspace-ID");w.Header().Set("Access-Control-Allow-Methods","GET, POST, OPTIONS")}
+ if origin!=""&&(s.cfg.frontendOrigin==""||origin==s.cfg.frontendOrigin){w.Header().Set("Access-Control-Allow-Origin",origin);w.Header().Set("Vary","Origin");w.Header().Set("Access-Control-Allow-Headers","Authorization, Content-Type, X-Registration-Invite");w.Header().Set("Access-Control-Allow-Methods","GET, POST, OPTIONS")}
  if r.Method==http.MethodOptions{w.WriteHeader(http.StatusNoContent);return};next.ServeHTTP(w,r)
 })}
 func writeJSON(w http.ResponseWriter,status int,value any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(value)}
 func(s *server)health(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"ok":true,"service":"alphaforge-api","database":s.db!=nil})}
 func(s *server)status(w http.ResponseWriter,_ *http.Request){
  storage:="memory";if s.db!=nil{storage="postgresql"}
- writeJSON(w,200,map[string]any{"service":"AlphaForge","apiVersion":"v1","aiConfigured":s.cfg.openRouterKey!="","storage":storage,"modules":map[string]string{"research":"available","news":"available","historicalScanner":"available","portfolio":portfolioModuleStatus(s.db),"paperTrading":"planned","brokerIntegration":"planned","liveNSE":"deferred"}})
+ writeJSON(w,200,map[string]any{"service":"AlphaForge","apiVersion":"v1","aiConfigured":s.cfg.openRouterKey!="","storage":storage,"modules":map[string]string{"research":"available","news":"available","historicalScanner":"available","portfolio":portfolioModuleStatus(s.db),"authentication":authModuleStatus(s), "paperTrading":"planned","brokerIntegration":"planned","liveNSE":"deferred"}})
 }
 type researchRequest struct{Symbol string `json:"symbol"`;Exchange string `json:"exchange"`;ScanData string `json:"scanData"`;Question string `json:"question"`}
 func(s *server)research(w http.ResponseWriter,r *http.Request){

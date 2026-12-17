@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS bhavcopy_rows (
  PRIMARY KEY (trade_date, symbol)
 );
 CREATE INDEX IF NOT EXISTS idx_bhavcopy_symbol_date ON bhavcopy_rows(symbol, trade_date DESC);
+CREATE TABLE IF NOT EXISTS users (
+ id BIGSERIAL PRIMARY KEY,
+ email TEXT NOT NULL UNIQUE,
+ password_hash TEXT NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 CREATE TABLE IF NOT EXISTS portfolio_holdings (
  id BIGSERIAL PRIMARY KEY,
  workspace_id TEXT NOT NULL,
@@ -71,6 +77,7 @@ CREATE TABLE IF NOT EXISTS portfolio_alerts (
 CREATE INDEX IF NOT EXISTS idx_alerts_workspace_enabled ON portfolio_alerts(workspace_id, enabled, symbol);
 INSERT INTO schema_migrations(version) VALUES (1) ON CONFLICT (version) DO NOTHING;
 INSERT INTO schema_migrations(version) VALUES (2) ON CONFLICT (version) DO NOTHING;
+INSERT INTO schema_migrations(version) VALUES (3) ON CONFLICT (version) DO NOTHING;
 `
  _, err := db.ExecContext(ctx, schema)
  if err != nil { return fmt.Errorf("apply PostgreSQL schema: %w", err) }
