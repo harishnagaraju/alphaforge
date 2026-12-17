@@ -34,6 +34,7 @@ func(s *server)routes()http.Handler{
  mux.HandleFunc("GET /api/v1/scanner",s.scan)
  mux.HandleFunc("POST /api/v1/auth/register",s.register)
  mux.HandleFunc("POST /api/v1/auth/login",s.login)
+ mux.HandleFunc("POST /api/v1/auth/phone/verification/request",s.requestRegistrationPhoneOTP)
  mux.HandleFunc("POST /api/v1/auth/password-reset/otp/request",s.requestPasswordResetOTP)
  mux.HandleFunc("POST /api/v1/auth/password-reset/otp/verify",s.verifyPasswordResetOTP)
  mux.Handle("GET /api/v1/auth/me",s.authRequired(http.HandlerFunc(s.me)))
