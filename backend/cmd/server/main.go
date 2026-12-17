@@ -45,6 +45,7 @@ func(s *server)routes()http.Handler{
  mux.Handle("GET /api/v1/broker/breeze/status",s.authRequired(http.HandlerFunc(s.breezeStatus)))
  mux.Handle("DELETE /api/v1/broker/breeze/session",s.authRequired(http.HandlerFunc(s.disconnectBreeze)))
  mux.Handle("POST /api/v1/broker/breeze/quote",s.authRequired(http.HandlerFunc(s.getBreezeQuote)))
+ mux.Handle("GET /api/v1/broker/breeze/portfolio",s.authRequired(http.HandlerFunc(s.getBreezePortfolio)))
  mux.Handle("GET /api/v1/paper/orders",s.authRequired(http.HandlerFunc(s.listPaperOrders)))
  mux.Handle("POST /api/v1/paper/orders",s.authRequired(http.HandlerFunc(s.createPaperOrder)))
  mux.Handle("POST /api/v1/paper/orders/{id}/simulate",s.authRequired(http.HandlerFunc(s.simulatePaperOrder)))
