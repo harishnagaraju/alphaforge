@@ -14,7 +14,7 @@ function Dashboard(){
 
 export default function App(){
  const path=window.location.pathname;
- if(path==="/reset-password") return <div className="recovery-shell"><PasswordRecovery initialMode="reset"/></div>;
+ if(path==="/reset-password") return <div className="recovery-shell"><PasswordRecovery/></div>;
  if(path==="/login") return <div className="recovery-shell"><Portfolio/></div>;
  return <Dashboard/>;
 }
