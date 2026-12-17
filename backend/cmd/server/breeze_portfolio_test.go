@@ -1,8 +1,6 @@
 package main
 
 import (
-	"encoding/json"
-	"strings"
 	"testing"
 )
 
@@ -31,6 +29,4 @@ func TestBreezePortfolioRejectsErrorEnvelope(t *testing.T) {
 	if _, err := breezeSuccessObject([]byte(`{"Success":null,"Error":{"message":"failed"}}`)); err == nil { t.Fatal("expected error envelope rejection") }
 	if _, err := breezeSuccessList([]byte(`{"Success":null,"Error":null}`), breezeDematFields); err == nil { t.Fatal("expected missing success list rejection") }
 	if _, err := breezeSuccessList([]byte(`not-json`), breezeDematFields); err == nil { t.Fatal("expected invalid JSON rejection") }
-	_ = json.Valid
-	_ = strings.TrimSpace
 }
