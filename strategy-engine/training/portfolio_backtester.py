@@ -9,6 +9,9 @@ from dataclasses import dataclass, field
 from datetime import date
 import math
 from typing import Iterable
+from decimal import Decimal as D
+
+from transaction_costs import IndianEquityCostModel
 
 from policy import EquityPolicy, equity_net_target_price, equity_red_flag_action, validate_equity_allocation
 
@@ -30,17 +33,28 @@ class EquityPosition:
     dividends_paid: float = 0.0
     last_price: float | None = None
     last_mark_date: date | None = None
+    entry_cost: float = 0.0
+    cost_model: IndianEquityCostModel | None = field(default=None, repr=False)
+    dp_costs_paid: float = 0.0
 
     @property
     def target_price(self) -> float:
+        if self.cost_model is not None:
+            return float(self.cost_model.target_exit_price(
+                self.quantity, D(str(self.entry_price)), D(str(self._net_target))))
         return equity_net_target_price(self.entry_price, self.round_trip_cost_bps,
                                        self._net_target)
 
     _net_target: float = field(default=0.06, repr=False)
 
     def net_pnl_at(self, price: float) -> float:
-        return (self.quantity * (price - self.entry_price)
-                - self.entry_notional * self.round_trip_cost_bps / 10000.0
+        gross = self.quantity * (price - self.entry_price)
+        if self.cost_model is not None:
+            exit_cost = float(self.cost_model.side_cost("SELL", self.quantity, D(str(price))).total)
+            # DP debit is charged once per symbol/ISIN per sell date by the simulator.
+            exit_cost -= float(self.cost_model.schedule.dp_charge_per_sell_order)
+            return gross - self.entry_cost - exit_cost + self.dividends_received
+        return (gross - self.entry_notional * self.round_trip_cost_bps / 10000.0
                 + self.dividends_received)
 
     def net_return_at(self, price: float) -> float:
@@ -61,6 +75,8 @@ class EquityPortfolioSimulator:
     peak_equity: float = field(init=False)
     max_drawdown_fraction: float = 0.0
     session_count: int = 0
+    cost_model: IndianEquityCostModel | None = None
+    _dp_debits_by_symbol_date: set[tuple[str, date]] = field(default_factory=set, repr=False)
 
     def __post_init__(self):
         if not math.isfinite(self.initial_capital) or self.initial_capital <= 0:
@@ -78,7 +94,7 @@ class EquityPortfolioSimulator:
 
     def open_position(self, position_id: str, symbol: str, sector: str,
                       quantity: int, entry_price: float, entry_date: date,
-                      round_trip_cost_bps: float) -> EquityPosition:
+                      round_trip_cost_bps: float = 0.0) -> EquityPosition:
         if not position_id or position_id in self.positions:
             raise ValueError("position_id must be non-empty and unique")
         if not symbol or not sector:
@@ -90,7 +106,11 @@ class EquityPortfolioSimulator:
         if not math.isfinite(round_trip_cost_bps) or round_trip_cost_bps < 0:
             raise ValueError("round_trip_cost_bps must be finite and non-negative")
         notional = quantity * entry_price
-        estimated_entry_cost = notional * (round_trip_cost_bps / 2.0) / 10000.0
+        if self.cost_model is not None:
+            entry_cost = float(self.cost_model.side_cost("BUY", quantity, D(str(entry_price))).total)
+        else:
+            entry_cost = notional * (round_trip_cost_bps / 2.0) / 10000.0
+        estimated_entry_cost = entry_cost
         if notional + estimated_entry_cost > self.cash:
             raise ValueError("insufficient available cash including estimated entry costs")
         decision = validate_equity_allocation(
@@ -104,14 +124,18 @@ class EquityPortfolioSimulator:
                                   float(entry_price), entry_date,
                                   float(round_trip_cost_bps), notional,
                                   _net_target=self.policy.net_target,
-                                  last_price=float(entry_price), last_mark_date=entry_date)
+                                  last_price=float(entry_price), last_mark_date=entry_date,
+                                  entry_cost=entry_cost, cost_model=self.cost_model)
         self.cash -= notional + estimated_entry_cost
         self.positions[position_id] = position
         self.cash_idle_sessions = 0
         self.events.append({"type": "POSITION_OPENED", "position_id": position_id,
                             "symbol": position.symbol, "quantity": quantity,
                             "entry_notional": notional,
-                            "estimated_entry_cost": estimated_entry_cost})
+                            "estimated_entry_cost": estimated_entry_cost,
+                            "cost_model": "ICICI_PRIME999_NSE_DELIVERY" if self.cost_model else "LEGACY_ROUND_TRIP_BPS",
+                            "entry_cost_breakdown": (self.cost_model.side_cost("BUY", quantity, D(str(entry_price))).as_dict()
+                                                     if self.cost_model else None)})
         return position
 
     def _close_position(self, position: EquityPosition, price: float,
@@ -119,9 +143,19 @@ class EquityPortfolioSimulator:
         if not math.isfinite(price) or price <= 0:
             raise ValueError("exit price must be finite and positive")
         exit_notional = position.quantity * price
-        estimated_exit_cost = position.entry_notional * (position.round_trip_cost_bps / 2.0) / 10000.0
+        dp_key = (position.symbol, self._current_exit_date)
+        if position.cost_model is not None:
+            sell_cost = position.cost_model.side_cost("SELL", position.quantity, D(str(price)))
+            dp_due = (position.cost_model.schedule.dp_charge_per_sell_order
+                      if dp_key not in self._dp_debits_by_symbol_date else D("0"))
+            exit_cost = float(sell_cost.total - sell_cost.dp + dp_due)
+            if dp_due:
+                self._dp_debits_by_symbol_date.add(dp_key)
+            position.dp_costs_paid += float(dp_due)
+        else:
+            exit_cost = position.entry_notional * (position.round_trip_cost_bps / 2.0) / 10000.0
         net_pnl = position.net_pnl_at(price)
-        self.cash += exit_notional - estimated_exit_cost
+        self.cash += exit_notional - exit_cost
         self.realized_net_pnl += net_pnl
         position.status = "CLOSED"
         self.positions.pop(position.position_id, None)
@@ -129,6 +163,9 @@ class EquityPortfolioSimulator:
         event = {"type": "POSITION_CLOSED", "position_id": position.position_id,
                  "symbol": position.symbol, "quantity_sold": position.quantity,
                  "exit_price": price, "net_pnl": net_pnl,
+                 "entry_cost": position.entry_cost, "exit_cost": exit_cost,
+                 "total_transaction_cost": position.entry_cost + exit_cost,
+                 "cost_model": "ICICI_PRIME999_NSE_DELIVERY" if position.cost_model else "LEGACY_ROUND_TRIP_BPS",
                  "net_return": net_pnl / position.entry_notional,
                  "reason": reason, "owner_approved": owner_approved}
         self.events.append(event)
@@ -140,6 +177,7 @@ class EquityPortfolioSimulator:
         if position is None or position.pending_red_flag is None:
             raise ValueError("no pending owner decision for this position")
         if approve_sell:
+            self._current_exit_date = position.last_mark_date or position.entry_date
             return self._close_position(position, current_price,
                                         "OWNER_APPROVED_EXCEPTIONAL_EXIT", True)
         position.pending_red_flag = None
@@ -154,6 +192,7 @@ class EquityPortfolioSimulator:
                            ranked_qualifying_candidates: Iterable[dict] | None = None) -> list[dict]:
         """Process one completed session; prices must be validated, point-in-time observations."""
         before = len(self.events)
+        self._current_exit_date = session_date
         red_flags = red_flags or {}
         closed_this_session = False
         for position in list(self.positions.values()):

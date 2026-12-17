@@ -31,8 +31,17 @@ Artifacts are research-only. PAPER_REVIEW_REQUIRED is a human review gate, not p
 - Explicit stale-price flags when a held symbol has no fresh mark for a session.
 - Manually supplied stock-split adjustments and dividend accrual / payment-date settlement.
 
-Corporate actions must be verified and supplied by the data layer. Dividend tax is excluded. Transaction costs are still a configurable round-trip basis-point estimate on entry notional, not an exchange-grade statutory fee calculator. This simulator is not yet connected to historical ingestion or a candidate-ranking model.
+Corporate actions must be verified and supplied by the data layer. Dividend tax is excluded. Transaction costs can now be injected as an explicit segment cost model. The ICICI Prime 999 NSE delivery preset charges brokerage, statutory levies, GST, slippage and one CDSL DP debit per symbol/ISIN per sell date. The legacy round-trip-bps estimate remains available only when no cost model is supplied; events label which method was used. This simulator is not yet connected to historical ingestion or a candidate-ranking model.
 
 ## Remaining limitations
 
 The equity simulator does not model market impact, order-book fills, partial fills, circuit limits, exchange holidays, delisting, rights issues, mergers, tax-lot accounting or broker-specific settlement. The derivatives component currently calculates expiry payoff/risk for supplied legs; it is not a full historical multi-leg fill/mark-to-market simulator and does not yet model IV/Greeks evolution, early exercise, expiry settlement rules, rollover or margin changes. Historical data must be independently reconciled to source records and evaluated on an untouched holdout before paper trading or performance claims.
+
+
+## ICICI Direct Prime 999 segment costs
+
+- Cash delivery: `prime_999_nse_delivery(slippage_bps=Decimal(...))`, integrated into the equity simulator through its `cost_model` argument. Buy-side charges are debited on entry; actual sell-side charges are debited on exit; the 6% target price solves for net profit after modeled charges. CDSL DP is aggregated once per symbol/ISIN per sell date.
+- Intraday: `prime_999_nse_intraday(slippage_bps=...)` uses the supplied 0.022% brokerage and published statutory rates.
+- Futures: `prime_999_nse_futures(slippage_bps=...)` uses the supplied 0.022% brokerage and published statutory rates.
+- Options: `Prime999OptionsCostModel` charges ₹49 per lot per executed side/order, plus premium-based statutory charges and explicit slippage. Each leg/fill must be costed separately. Exercise/assignment and physical-delivery charges require a separate settlement workflow.
+- Segment schedules are research estimates and must be reconciled against actual contract notes. No contract-note sample has yet been provided; no reconciliation is claimed.

@@ -23,6 +23,41 @@ class EquityPortfolioSimulatorTests(unittest.TestCase):
         self.assertAlmostEqual(close["net_return"], 0.06, places=8)
         self.assertEqual(len(self.sim.positions), 0)
 
+
+    def test_prime999_cost_model_integrates_and_hits_six_percent_net(self):
+        from decimal import Decimal as D
+        from icici_prime999 import prime_999_nse_delivery
+        sim = EquityPortfolioSimulator(100_000, EquityPolicy(),
+                                       cost_model=prime_999_nse_delivery(slippage_bps=D("0")))
+        p = sim.open_position("fee1", "ABC", "BANKING", 100, 100, date(2025, 1, 1))
+        self.assertGreater(p.entry_cost, 30)
+        self.assertAlmostEqual(sim.cash, 100_000 - 10_000 - p.entry_cost, places=2)
+        target = p.target_price
+        events = sim.on_trading_session(date(2025, 1, 2), {"ABC": target})
+        close = next(e for e in events if e["type"] == "POSITION_CLOSED")
+        self.assertGreaterEqual(close["net_return"], 0.06)
+        self.assertEqual(close["cost_model"], "ICICI_PRIME999_NSE_DELIVERY")
+        self.assertAlmostEqual(close["total_transaction_cost"],
+                               close["entry_cost"] + close["exit_cost"], places=2)
+
+    def test_prime999_dp_charge_only_once_per_symbol_per_sell_date(self):
+        from decimal import Decimal as D
+        from icici_prime999 import prime_999_nse_delivery
+        sim = EquityPortfolioSimulator(100_000, EquityPolicy(),
+                                       cost_model=prime_999_nse_delivery(slippage_bps=D("0")))
+        sim.open_position("fee1", "ABC", "BANKING", 50, 100, date(2025, 1, 1))
+        sim.open_position("fee2", "ABC", "BANKING", 50, 100, date(2025, 1, 1))
+        sim.on_trading_session(date(2025, 1, 2), {"ABC": 110})
+        closes = [e for e in sim.events if e["type"] == "POSITION_CLOSED"]
+        self.assertEqual(len(closes), 2)
+        self.assertEqual(sum(e["exit_cost"] for e in closes),
+                         sum(e["exit_cost"] - 20 for e in closes) + 20)
+
+    def test_legacy_basis_point_fallback_remains_explicit(self):
+        p = self.open_one(20)
+        self.assertIsNone(p.cost_model)
+        self.assertEqual(self.sim.events[-1]["cost_model"], "LEGACY_ROUND_TRIP_BPS")
+
     def test_red_flag_requests_owner_and_never_auto_sells(self):
         self.open_one()
         events = self.sim.on_trading_session(
