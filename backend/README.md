@@ -65,3 +65,7 @@ News sentiment is a simple keyword heuristic, not verified financial analysis. N
 ### Password recovery
 
 Password reset uses `POST /api/v1/auth/password-reset/request` and `POST /api/v1/auth/password-reset/confirm`. Configure `SMTP_HOST`, `SMTP_PORT` (normally 587), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`, and `PUBLIC_APP_URL` to enable email delivery. Reset links contain a cryptographically random one-time token, expire after 30 minutes, and only the SHA-256 token hash is stored in PostgreSQL. The request endpoint returns the same message for known and unknown email addresses. SMTP must support STARTTLS on the configured port.
+
+### WhatsApp OTP password recovery
+
+Password recovery uses `POST /api/v1/auth/password-reset/otp/request` and `POST /api/v1/auth/password-reset/otp/verify`. New account registration requires a mobile number in E.164 format (for example, +919876543210). Configure `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE`, `WHATSAPP_OTP_LANGUAGE`, and `WHATSAPP_GRAPH_VERSION` for Meta WhatsApp Cloud API. The template must be approved in WhatsApp Manager and contain one body text parameter for the 6-digit OTP. OTPs expire after 5 minutes, allow at most 3 verification attempts, and are stored as HMAC hashes. Requests are throttled per account; max 5 per rolling 24-hour window and 60 seconds between sends. Existing accounts have no mobile number until one is populated/verified; those accounts cannot use WhatsApp recovery yet. No email delivery is used.
