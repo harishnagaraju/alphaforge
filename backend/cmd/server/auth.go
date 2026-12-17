@@ -72,6 +72,9 @@ func issueToken(id int64,secret string)(string,int64,error){
 }
 func verifyToken(token,secret string)(tokenClaims,error){
  var claims tokenClaims;parts:=strings.Split(token,".");if len(parts)!=3{return claims,errors.New("malformed token")}
+ headerBytes,err:=base64.RawURLEncoding.DecodeString(parts[0]);if err!=nil{return claims,err}
+ var header struct{Alg string `json:"alg"`;Typ string `json:"typ"`}
+ if err=json.Unmarshal(headerBytes,&header);err!=nil||header.Alg!="HS256"||header.Typ!="JWT"{return claims,errors.New("unsupported token header")}
  unsigned:=parts[0]+"."+parts[1];sig,err:=base64.RawURLEncoding.DecodeString(parts[2]);if err!=nil{return claims,err}
  mac:=hmac.New(sha256.New,[]byte(secret));_,_=mac.Write([]byte(unsigned));if !hmac.Equal(sig,mac.Sum(nil)){return claims,errors.New("invalid signature")}
  payload,err:=base64.RawURLEncoding.DecodeString(parts[1]);if err!=nil{return claims,err}
