@@ -2,9 +2,9 @@ name: frontend
 on:
   push:
     branches: [main, development/alphaforge-v1-v6]
-    paths: ["frontend/**", ".github/workflows/frontend.yml"]
+    paths: ["frontend/**", "deploy/**", ".dockerignore", ".github/workflows/frontend.yml"]
   pull_request:
-    paths: ["frontend/**", ".github/workflows/frontend.yml"]
+    paths: ["frontend/**", "deploy/**", ".dockerignore", ".github/workflows/frontend.yml"]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -14,3 +14,5 @@ jobs:
         with:
           node-version: 22
       - run: cd frontend && npm install && npm run build
+      - name: Build production frontend image
+        run: docker build -f frontend/Dockerfile --build-arg VITE_API_BASE_URL=/api/v1 -t alphaforge-web:ci .

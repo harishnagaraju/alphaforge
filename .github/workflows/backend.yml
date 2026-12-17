@@ -14,3 +14,5 @@ jobs:
         with:
           go-version: "1.26.x"
       - run: cd backend && gofmt -w cmd/server/*.go && go mod tidy && go test ./... && go build ./...
+      - name: Build production API image
+        run: docker build -f backend/deployments/Dockerfile -t alphaforge-api:ci backend
