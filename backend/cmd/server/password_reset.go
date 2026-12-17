@@ -11,7 +11,6 @@ import (
 	"net/smtp"
 	"net/url"
 	"strings"
-	"time"
 )
 
 type passwordResetRequest struct {
@@ -130,4 +129,3 @@ func (s *server) sendResetEmail(to, subject, body string) error {
 	return smtp.SendMail(addr, auth, s.cfg.smtpFrom, []string{to}, msg)
 }
 
-var _ = time.Minute
