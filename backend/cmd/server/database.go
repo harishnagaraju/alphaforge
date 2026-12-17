@@ -100,6 +100,7 @@ CREATE TABLE IF NOT EXISTS password_reset_tokens (
  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX IF NOT EXISTS idx_password_reset_expiry ON password_reset_tokens(expires_at);
+INSERT INTO schema_migrations(version) VALUES (6) ON CONFLICT (version) DO NOTHING;
 `
  _, err := db.ExecContext(ctx, schema)
  if err != nil { return fmt.Errorf("apply PostgreSQL schema: %w", err) }
