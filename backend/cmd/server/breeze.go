@@ -96,7 +96,7 @@ func(s *server)breezeCallbackPage(w http.ResponseWriter,r *http.Request){
  w.Header().Set("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'")
  session:=strings.TrimSpace(r.URL.Query().Get("API_Session"))
  if session==""{session=strings.TrimSpace(r.URL.Query().Get("api_session"))}
- if r.Method==http.MethodPost{_ = r.ParseForm();if session==""{session=strings.TrimSpace(r.FormValue("API_Session"))};if session==""{session=strings.TrimSpace(r.FormValue("api_session"))}}
+ if r.Method==http.MethodPost{r.Body=http.MaxBytesReader(w,r.Body,8<<10);_ = r.ParseForm();if session==""{session=strings.TrimSpace(r.FormValue("API_Session"))};if session==""{session=strings.TrimSpace(r.FormValue("api_session"))}}
  w.Header().Set("Content-Type","text/html; charset=utf-8")
  if session==""{w.WriteHeader(http.StatusBadRequest);_,_=io.WriteString(w,"<!doctype html><html><body><h2>ICICI Breeze login callback</h2><p>No API_Session was received. Complete the ICICI login and OTP flow, then retry.</p></body></html>");return}
  _,_=io.WriteString(w,"<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>AlphaForge Breeze Login</title></head><body style=\"font-family:system-ui;max-width:680px;margin:48px auto;padding:20px;background:#101827;color:#e8eef7\"><h2>ICICI Breeze login received</h2><p>Copy this one-time API_Session and paste it into AlphaForge → Portfolio → Breeze connection. AlphaForge will exchange it for the session token. Do not share it.</p><input readonly style=\"width:100%;padding:12px;box-sizing:border-box\" value=\""+html.EscapeString(session)+"\"><p>This page does not store the API_Session. Close this tab after connecting.</p></body></html>")
