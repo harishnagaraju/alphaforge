@@ -3,7 +3,7 @@ import Scanner from "./Scanner";
 import Portfolio from "./Portfolio";
 import StrategyTerminal from "./StrategyTerminal";
 import PasswordRecovery from "./PasswordRecovery";
-import { Activity, BrainCircuit, ChartNoAxesCombined, Newspaper, Wallet, Search, Bell, Settings, ChevronDown, ArrowUpRight, ShieldCheck, Zap } from "lucide-react";
+import { Activity, BrainCircuit, ChartNoAxesCombined, Newspaper, Wallet, Search, Bell, Settings, Layers3, ChevronDown, ArrowUpRight, ShieldCheck, Zap } from "lucide-react";
 const API = import.meta.env.VITE_API_BASE_URL || "/api/v1";
 type Analysis = {analysis:string; symbol:string; provider:string; model:string};
 function Dashboard(){
