@@ -2,9 +2,9 @@ name: backend
 on:
   push:
     branches: [main, development/alphaforge-v1-v6]
-    paths: ["backend/**"]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
   pull_request:
-    paths: ["backend/**"]
+    paths: ["backend/**", ".github/workflows/backend.yml"]
 jobs:
   build:
     runs-on: ubuntu-latest
