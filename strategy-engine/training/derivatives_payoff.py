@@ -80,7 +80,7 @@ def combined_expiry_pnl(legs: tuple[DerivativeLeg, ...] | list[DerivativeLeg],
 
 
 def protective_hedge_verified(legs: tuple[DerivativeLeg, ...] | list[DerivativeLeg]) -> bool:
-    """Every short/futures leg needs same-expiry long option cover of sufficient units."""
+    """Allocate long-option hedge units once; never reuse one hedge for multiple shorts."""
     if len(legs) < 2 or not any(x.side == "BUY" and x.instrument_type in ("CALL", "PUT") for x in legs):
         return False
     try:
@@ -88,24 +88,47 @@ def protective_hedge_verified(legs: tuple[DerivativeLeg, ...] | list[DerivativeL
             leg.validate()
     except (TypeError, ValueError):
         return False
+
+    pools = [{"leg": x, "remaining": x.units} for x in legs
+             if x.side == "BUY" and x.instrument_type in ("CALL", "PUT")]
+    demands = []
     for leg in legs:
         if leg.instrument_type == "CALL" and leg.side == "SELL":
-            required_type, predicate = "CALL", lambda h: float(h.strike) > float(leg.strike)
+            required_type, predicate = "CALL", lambda h, x=leg: float(h.strike) > float(x.strike)
         elif leg.instrument_type == "PUT" and leg.side == "SELL":
-            required_type, predicate = "PUT", lambda h: float(h.strike) < float(leg.strike)
+            required_type, predicate = "PUT", lambda h, x=leg: float(h.strike) < float(x.strike)
         elif leg.instrument_type == "FUTURE" and leg.side == "BUY":
             required_type, predicate = "PUT", lambda h: True
         elif leg.instrument_type == "FUTURE" and leg.side == "SELL":
             required_type, predicate = "CALL", lambda h: True
         else:
             continue
-        covered = sum(h.units for h in legs if h.side == "BUY"
-                      and h.instrument_type == required_type
-                      and h.expiry == leg.expiry and predicate(h))
-        if covered < leg.units:
+        eligible = [p for p in pools if p["leg"].instrument_type == required_type
+                    and p["leg"].expiry == leg.expiry and predicate(p["leg"])]
+        if not eligible:
+            return False
+        demands.append((len(eligible), leg, required_type, predicate))
+
+    # Satisfy the most constrained exposures first, with shared hedge units consumed.
+    demands.sort(key=lambda item: item[0])
+    for _, exposure, required_type, predicate in demands:
+        candidates = [p for p in pools if p["remaining"] > 0
+                      and p["leg"].instrument_type == required_type
+                      and p["leg"].expiry == exposure.expiry
+                      and predicate(p["leg"])]
+        candidates.sort(key=lambda p: abs(
+            float(p["leg"].strike or 0) - float(exposure.strike or exposure.entry_price)
+        ))
+        uncovered = exposure.units
+        for pool in candidates:
+            used = min(uncovered, pool["remaining"])
+            pool["remaining"] -= used
+            uncovered -= used
+            if uncovered == 0:
+                break
+        if uncovered:
             return False
     return True
-
 
 def calculate_structure_risk(legs: tuple[DerivativeLeg, ...] | list[DerivativeLeg],
                              allocated_capital: float, margin_required: float,

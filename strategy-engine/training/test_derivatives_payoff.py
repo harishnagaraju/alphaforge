@@ -39,6 +39,14 @@ class DerivativesPayoffTests(unittest.TestCase):
         ]
         self.assertFalse(protective_hedge_verified(legs))
 
+    def test_hedge_units_cannot_be_reused_across_multiple_shorts(self):
+        legs = [
+            DerivativeLeg("CALL", "SELL", "2027-01-28", 1, 15, 100, 22000),
+            DerivativeLeg("CALL", "SELL", "2027-01-28", 1, 15, 80, 22100),
+            DerivativeLeg("CALL", "BUY", "2027-01-28", 1, 15, 50, 22500),
+        ]
+        self.assertFalse(protective_hedge_verified(legs))
+
     def test_max_loss_must_fit_allocated_capital(self):
         legs = [
             DerivativeLeg("CALL", "BUY", "2027-01-28", 1, 15, 100, 22000),
