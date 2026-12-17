@@ -1,12 +1,19 @@
 # Fresh AlphaForge deployment
 
-This stack deploys the repository's Go API, React frontend and a new isolated PostgreSQL database. It does not use the legacy Node.js process or its database volume. The Go API is private to the Docker network; the frontend container is bound to host loopback port 8088 and proxies API requests internally.
+This stack deploys the repository's Go API, React frontend and a new isolated PostgreSQL database. It does not use the legacy Node.js process or its database volume. Prebuilt images are pulled from GitHub Container Registry so the 512 MiB production VPS does not need to compile Go or run the Node/Vite build. The Go API is private to the Docker network; the frontend container is bound to host loopback port 8088 and proxies API requests internally.
 
 ## Requirements
 - Ubuntu 22.04/24.04 x86_64
 - Docker Engine and Docker Compose plugin
 - Existing host nginx with HTTPS for `alphaforge.skillsifter.in`
 - DNS for the domain pointing to this server
+
+## Images
+GitHub Actions publishes:
+- `ghcr.io/harishnagaraju/alphaforge-api:latest`
+- `ghcr.io/harishnagaraju/alphaforge-web:latest`
+
+After the first successful publish, set both GitHub Container Registry packages to **Public** in the repository owner's Packages settings. This allows the VPS to pull without a personal access token. If you prefer private packages, configure a read-only GHCR token on the server and run `docker login ghcr.io` before deployment.
 
 ## Prepare secrets
 From the repository root on the server:

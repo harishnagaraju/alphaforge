@@ -17,9 +17,8 @@ services:
     networks: [internal]
 
   api:
-    build:
-      context: ..
-      dockerfile: deployments/Dockerfile
+    image: ghcr.io/harishnagaraju/alphaforge-api:latest
+    pull_policy: always
     restart: unless-stopped
     environment:
       ADDR: ":8080"
@@ -48,11 +47,8 @@ services:
     networks: [internal]
 
   web:
-    build:
-      context: ../..
-      dockerfile: frontend/Dockerfile
-      args:
-        VITE_API_BASE_URL: /api/v1
+    image: ghcr.io/harishnagaraju/alphaforge-web:latest
+    pull_policy: always
     restart: unless-stopped
     ports:
       - "127.0.0.1:${WEB_BIND_PORT:-8088}:80"

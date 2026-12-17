@@ -23,12 +23,14 @@ fi
 
 cd "$ROOT"
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE" config --quiet
-docker compose --env-file "$ENV_FILE" -f "$COMPOSE" build --pull
+docker compose --env-file "$ENV_FILE" -f "$COMPOSE" pull
 docker compose --env-file "$ENV_FILE" -f "$COMPOSE" up -d
+PORT="$(awk -F= '/^WEB_BIND_PORT=/{print $2}' "$ENV_FILE")"
+PORT="${PORT:-8088}"
 for attempt in $(seq 1 60); do
-  if curl --fail --silent http://127.0.0.1:"$(grep '^WEB_BIND_PORT=' "$ENV_FILE" | cut -d= -f2- || echo 8088)"/healthz >/dev/null; then
+  if curl --fail --silent "http://127.0.0.1:$PORT/healthz" >/dev/null; then
     echo "AlphaForge frontend is healthy."
-    curl --fail --silent http://127.0.0.1:"$(grep '^WEB_BIND_PORT=' "$ENV_FILE" | cut -d= -f2- || echo 8088)"/health
+    curl --fail --silent "http://127.0.0.1:$PORT/health"
     echo
     docker compose --env-file "$ENV_FILE" -f "$COMPOSE" ps
     exit 0

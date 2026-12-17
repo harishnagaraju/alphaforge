@@ -1,0 +1,41 @@
+name: publish-production-images
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "deploy/**"
+      - ".dockerignore"
+      - ".github/workflows/publish-images.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish Go API
+        uses: docker/build-push-action@v6
+        with:
+          context: backend
+          file: backend/deployments/Dockerfile
+          push: true
+          tags: ghcr.io/harishnagaraju/alphaforge-api:latest
+      - name: Publish React frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: frontend/Dockerfile
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=/api/v1
+          tags: ghcr.io/harishnagaraju/alphaforge-web:latest
