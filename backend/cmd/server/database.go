@@ -93,6 +93,13 @@ CREATE TABLE IF NOT EXISTS paper_orders (
 CREATE INDEX IF NOT EXISTS idx_paper_orders_user ON paper_orders(user_id,created_at DESC);
 INSERT INTO schema_migrations(version) VALUES (4) ON CONFLICT (version) DO NOTHING;
 INSERT INTO schema_migrations(version) VALUES (5) ON CONFLICT (version) DO NOTHING;
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+ user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ token_hash BYTEA NOT NULL UNIQUE,
+ expires_at TIMESTAMPTZ NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_expiry ON password_reset_tokens(expires_at);
 `
  _, err := db.ExecContext(ctx, schema)
  if err != nil { return fmt.Errorf("apply PostgreSQL schema: %w", err) }
