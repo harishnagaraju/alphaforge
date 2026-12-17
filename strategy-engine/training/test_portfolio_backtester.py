@@ -75,6 +75,68 @@ class EquityPortfolioSimulatorTests(unittest.TestCase):
             self.sim.open_position("too-large", "BIG", "BANKING", 250, 100,
                                    date(2025, 1, 1), 20)
 
+    def test_overlapping_positions_produce_portfolio_level_curve(self):
+        self.sim.open_position("p1", "ABC", "BANKING", 100, 100,
+                               date(2025, 1, 1), 20)
+        self.sim.open_position("p2", "XYZ", "IT", 100, 100,
+                               date(2025, 1, 1), 20)
+        self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 105, "XYZ": 90})
+        snap = self.sim.equity_curve[-1]
+        self.assertEqual(snap["open_positions"], 2)
+        self.assertAlmostEqual(snap["market_value"], 19500)
+        self.assertAlmostEqual(snap["portfolio_equity"], self.sim.cash + 19500)
+        self.assertLess(snap["drawdown_fraction"], 0)
+
+    def test_portfolio_drawdown_uses_peak_to_trough_equity(self):
+        self.sim.open_position("p1", "ABC", "BANKING", 100, 100,
+                               date(2025, 1, 1), 0)
+        self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 120})
+        self.sim.on_trading_session(date(2025, 1, 3), {"ABC": 90})
+        self.assertAlmostEqual(self.sim.max_drawdown_fraction, (99000 / 102000) - 1, places=6)
+
+    def test_split_preserves_position_cost_basis_and_value(self):
+        p = self.open_one(0)
+        self.sim.apply_stock_split("p1", 2.0, date(2025, 1, 2))
+        self.assertEqual(p.quantity, 200)
+        self.assertAlmostEqual(p.entry_price, 50)
+        self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 50})
+        self.assertAlmostEqual(self.sim.equity_curve[-1]["market_value"], 10000)
+        self.assertAlmostEqual(p.net_return_at(50), 0.0)
+
+    def test_dividend_accrues_on_ex_date_and_settles_on_payment_date(self):
+        p = self.open_one(0)
+        cash_before = self.sim.cash
+        self.sim.apply_cash_dividend("p1", 2.0, date(2025, 1, 2))
+        self.assertAlmostEqual(self.sim.cash, cash_before)
+        self.assertAlmostEqual(p.net_return_at(100), 0.02)
+        self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 104})
+        self.assertNotIn("p1", self.sim.positions)
+        snap = self.sim.equity_curve[-1]
+        self.assertAlmostEqual(snap["dividends_receivable"], 200)
+        equity_before_payment = snap["portfolio_equity"]
+        self.sim.settle_cash_dividend("p1", date(2025, 2, 1))
+        self.assertAlmostEqual(self.sim.cash, equity_before_payment)
+        summary = self.sim.portfolio_summary()
+        self.assertAlmostEqual(summary["cash"], equity_before_payment)
+        self.assertAlmostEqual(summary["dividends_receivable"], 0)
+        self.assertAlmostEqual(summary["portfolio_equity"], equity_before_payment)
+
+    def test_missing_price_uses_last_mark_but_flags_it_stale(self):
+        self.open_one(0)
+        self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 101})
+        self.sim.on_trading_session(date(2025, 1, 3), {})
+        snap = self.sim.equity_curve[-1]
+        self.assertEqual(snap["stale_mark_symbols"], ["ABC"])
+        self.assertAlmostEqual(snap["market_value"], 10100)
+
+    def test_summary_reports_portfolio_metrics(self):
+        self.open_one(0)
+        self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 101})
+        summary = self.sim.portfolio_summary()
+        self.assertTrue(summary["research_only"])
+        self.assertEqual(summary["open_positions"], 1)
+        self.assertEqual(summary["sessions_processed"], 1)
+
     def test_no_routine_stop_loss(self):
         self.open_one()
         events = self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 1})
