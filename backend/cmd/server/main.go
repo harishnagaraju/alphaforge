@@ -87,7 +87,7 @@ func(s *server)news(w http.ResponseWriter,r *http.Request){serveNews(w,r)}
 func main(){
  cfg:=loadConfig();ctx:=context.Background()
  db,err:=openDatabase(ctx,cfg.databaseURL);if err!=nil{log.Fatalf("PostgreSQL initialization failed: %v",err)}
- s:=&server{cfg:cfg,httpClient:&http.Client{Timeout:35*time.Second},db:db}
+ s:=&server{cfg:cfg,httpClient:&http.Client{Timeout:35*time.Second},db:db,breezeLimiter:&breezeLimiter{}}
  if db!=nil{
   rows,loadErr:=loadBhavcopyRows(ctx,db);if loadErr!=nil{log.Fatalf("load historical scanner data: %v",loadErr)}
   store:=newScannerStore();for _,row:=range rows{if store.days[row.Date]==nil{store.days[row.Date]=map[string]bhavcopyRow{}};store.days[row.Date][row.Symbol]=row};s.scanner=store

@@ -14,6 +14,7 @@ import (
  "fmt"
  "io"
  "net/http"
+ "net/url"
  "strconv"
  "strings"
  "sync"
@@ -37,7 +38,7 @@ func(s *server)currentBreezeCredentials(ctx context.Context,uid int64)(breezeCre
 }
 func userIDFromRequest(r *http.Request)(int64,bool){claims,ok:=r.Context().Value(authContextKey{}).(tokenClaims);return claims.UserID,ok&&claims.UserID>0}
 func(s *server)breezeLoginURL(w http.ResponseWriter,r *http.Request){var in struct{AppKey string `json:"appKey"`};if !decodeBody(w,r,&in){return};in.AppKey=strings.TrimSpace(in.AppKey);if in.AppKey==""||len(in.AppKey)>200{writeJSON(w,400,map[string]string{"error":"Valid Breeze App Key required"});return};writeJSON(w,200,map[string]string{"loginUrl":"https://api.icicidirect.com/apiuser/login?api_key="+urlQueryEscape(in.AppKey),"nextStep":"Complete ICICI login and OTP, then submit the returned API_Session to the authenticated session endpoint."})}
-func urlQueryEscape(v string)string{return strings.ReplaceAll(strings.ReplaceAll(strings.ReplaceAll(v,"+","%2B")," ","%20"),"&","%26")}
+func urlQueryEscape(v string)string{return url.QueryEscape(v)}
 func(s *server)connectBreeze(w http.ResponseWriter,r *http.Request){
  if s.cfg.breezeEncryptionKey==""{writeJSON(w,503,map[string]string{"error":"Breeze credential encryption is not configured"});return}
  var in struct{AppKey string `json:"appKey"`;SecretKey string `json:"secretKey"`;APISession string `json:"apiSession"`};if !decodeBody(w,r,&in){return}
