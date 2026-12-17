@@ -17,7 +17,7 @@ go run ./cmd/server
 - `GET /health` — process health.
 - `GET /api/v1/status` — API and module availability.
 - `POST /api/v1/research` — OpenRouter-backed equity research. Request JSON: `{"symbol":"RELIANCE","exchange":"NSE","question":"Assess key risks"}`.
-- `GET /api/v1/news` — fetch configured RSS 2.0 and Atom feeds, deduplicate items, attribute source host, and attach a transparent keyword sentiment label.\n- `POST /api/v1/scanner/import` — multipart upload of one historical NSE bhavcopy CSV (`file`, optional `date=YYYY-MM-DD`). Accepts legacy NSE bhavcopy headers and stores EQ rows in memory.\n- `GET /api/v1/scanner?date=YYYY-MM-DD&minRelativeVolume=1.5` — scan an imported session against up to five previously imported sessions for the same symbol.
+- `GET /api/v1/news` — fetch configured RSS 2.0 and Atom feeds, deduplicate items, attribute source host, and attach a transparent keyword sentiment label.\n- `POST /api/v1/scanner/import` — multipart upload of one historical NSE bhavcopy CSV or ZIP containing a CSV (`file`, optional `date=YYYY-MM-DD`). Accepts legacy NSE bhavcopy headers and stores EQ rows in memory.\n- `GET /api/v1/scanner?date=YYYY-MM-DD&minRelativeVolume=1.5` — scan an imported session against up to five previously imported sessions for the same symbol.
 
 ## Configuration
 
