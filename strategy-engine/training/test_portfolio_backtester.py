@@ -90,9 +90,9 @@ class EquityPortfolioSimulatorTests(unittest.TestCase):
     def test_portfolio_drawdown_uses_peak_to_trough_equity(self):
         self.sim.open_position("p1", "ABC", "BANKING", 100, 100,
                                date(2025, 1, 1), 0)
-        self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 120})
+        self.sim.on_trading_session(date(2025, 1, 2), {"ABC": 105})
         self.sim.on_trading_session(date(2025, 1, 3), {"ABC": 90})
-        self.assertAlmostEqual(self.sim.max_drawdown_fraction, (99000 / 102000) - 1, places=6)
+        self.assertAlmostEqual(self.sim.max_drawdown_fraction, (99000 / 100500) - 1, places=6)
 
     def test_split_preserves_position_cost_basis_and_value(self):
         p = self.open_one(0)
