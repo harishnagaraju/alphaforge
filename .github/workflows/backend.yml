@@ -1,0 +1,16 @@
+name: backend
+on:
+  push:
+    branches: [main, development/alphaforge-v1-v6]
+    paths: ["backend/**"]
+  pull_request:
+    paths: ["backend/**"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - run: cd backend && gofmt -w cmd/server/*.go && go mod tidy && go test ./... && go build ./...
