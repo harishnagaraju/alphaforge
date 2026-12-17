@@ -29,6 +29,7 @@ func(s *server)routes()http.Handler{
  mux.HandleFunc("GET /api/icici/auth/callback",s.breezeCallbackPage)
  mux.HandleFunc("POST /api/icici/auth/callback",s.breezeCallbackPage)
  mux.HandleFunc("POST /api/v1/research",s.research)
+ mux.Handle("POST /api/v1/strategy/evaluate",s.authRequired(http.HandlerFunc(s.evaluateStrategy)))
  mux.HandleFunc("GET /api/v1/news",s.news)
  mux.HandleFunc("POST /api/v1/scanner/import",s.importBhavcopy)
  mux.HandleFunc("GET /api/v1/scanner",s.scan)
