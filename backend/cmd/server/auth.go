@@ -17,7 +17,7 @@ import (
 )
 
 type tokenClaims struct { UserID int64 `json:"sub"`; Expires int64 `json:"exp"`; Issued int64 `json:"iat"` }
-type authRequest struct { Email string `json:"email"`; Password string `json:"password"` }
+type authRequest struct { Email string `json:"email"`; Password string `json:"password"`; Phone string `json:"phone"` }
 var emailPattern=regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 const passwordIterations=310000
 
@@ -40,13 +40,14 @@ func (s *server) register(w http.ResponseWriter,r *http.Request){
  if s.cfg.registrationInviteCode==""||!hmac.Equal([]byte(r.Header.Get("X-Registration-Invite")),[]byte(s.cfg.registrationInviteCode)){writeJSON(w,403,map[string]string{"error":"Registration is closed or invite code is invalid"});return}
  var in authRequest;if !decodeBody(w,r,&in){return}
  email:=strings.ToLower(strings.TrimSpace(in.Email))
- if len(email)>254||!emailPattern.MatchString(email)||len(in.Password)<12||len(in.Password)>128{writeJSON(w,400,map[string]string{"error":"Provide a valid email and a password of 12-128 characters"});return}
+ phone:=normalizePhone(in.Phone)
+ if len(email)>254||!emailPattern.MatchString(email)||!validPhone(phone)||len(in.Password)<12||len(in.Password)>128{writeJSON(w,400,map[string]string{"error":"Provide a valid email, mobile number in international format (+91...), and a password of 12-128 characters"});return}
  hash,err:=hashPassword(in.Password);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not secure password"});return}
  var id int64
- err=s.db.QueryRowContext(r.Context(),`INSERT INTO users(email,password_hash) VALUES($1,$2) RETURNING id`,email,hash).Scan(&id)
+ err=s.db.QueryRowContext(r.Context(),`INSERT INTO users(email,password_hash,phone_e164) VALUES($1,$2,$3) RETURNING id`,email,hash,phone).Scan(&id)
  if err!=nil{writeJSON(w,409,map[string]string{"error":"Account could not be created; email may already be registered"});return}
  token,expires,err:=issueToken(id,s.cfg.jwtSecret);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not create session"});return}
- writeJSON(w,201,map[string]any{"token":token,"tokenType":"Bearer","expiresAt":expires,"user":map[string]any{"id":id,"email":email}})
+ writeJSON(w,201,map[string]any{"token":token,"tokenType":"Bearer","expiresAt":expires,"user":map[string]any{"id":id,"email":email,"phone":phone}})
 }
 func (s *server) login(w http.ResponseWriter,r *http.Request){
  if s.db==nil||len(s.cfg.jwtSecret)<32{writeJSON(w,503,map[string]string{"error":"Authentication is not configured"});return}
