@@ -68,7 +68,7 @@ func (s *server) status(w http.ResponseWriter, _ *http.Request) {
 		"service":"AlphaForge", "apiVersion":"v1",
 		"aiConfigured":s.cfg.openRouterKey != "",
 		"modules":map[string]string{
-			"research":"available", "news":"available",
+			"research":"available", "news":"available", "historicalScanner":"available",
 			"portfolio":"planned", "paperTrading":"planned",
 			"brokerIntegration":"planned", "liveNSE":"deferred",
 		},
