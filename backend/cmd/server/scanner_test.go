@@ -1,6 +1,7 @@
 package main
 
 import (
+ "archive/zip"
  "bytes"
  "encoding/json"
  "mime/multipart"
@@ -24,3 +25,5 @@ func TestParseBhavcopyRejectsInvalidOHLC(t *testing.T){csv:="SYMBOL,SERIES,OPEN,
 func TestParseNSEUDiFFBhavcopy(t *testing.T){
  csv:="TradDt,TckrSymb,SctySrs,OpnPric,HghPric,LwPric,ClsPric,PrvsClsgPric,TtlTradgVol,TtlTrfVal\n2026-12-17,XYZ,EQ,50,55,49,54,51,25000,1300000\n";rows,err:=parseBhavcopy(bytes.NewBufferString(csv),"");if err!=nil{t.Fatal(err)};if len(rows)!=1{t.Fatalf("rows=%d",len(rows))};if rows[0].Date!="2026-12-17"||rows[0].Volume!=25000||rows[0].TradedValue!=1300000{t.Fatalf("unexpected UDiFF row: %#v",rows[0])}
 }
+
+func TestReadZippedBhavcopy(t *testing.T){var buf bytes.Buffer;zw:=zip.NewWriter(&buf);w,err:=zw.Create("cm_test.csv");if err!=nil{t.Fatal(err)};_,_=w.Write([]byte("SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,TOTTRDQTY\nZIP,EQ,10,12,9,11,300\n"));if err=zw.Close();err!=nil{t.Fatal(err)};r,err:=readBhavcopyUpload(buf.Bytes());if err!=nil{t.Fatal(err)};rows,err:=parseBhavcopy(r,"2026-12-17");if err!=nil{t.Fatal(err)};if len(rows)!=1||rows[0].Symbol!="ZIP"{t.Fatalf("unexpected zip rows: %#v",rows)}}
