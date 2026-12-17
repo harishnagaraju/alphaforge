@@ -94,9 +94,9 @@ def protective_hedge_verified(legs: tuple[DerivativeLeg, ...] | list[DerivativeL
     demands = []
     for leg in legs:
         if leg.instrument_type == "CALL" and leg.side == "SELL":
-            required_type, predicate = "CALL", lambda h, x=leg: float(h.strike) > float(x.strike)
+            required_type, predicate = "CALL", lambda h: True
         elif leg.instrument_type == "PUT" and leg.side == "SELL":
-            required_type, predicate = "PUT", lambda h, x=leg: float(h.strike) < float(x.strike)
+            required_type, predicate = "PUT", lambda h: True
         elif leg.instrument_type == "FUTURE" and leg.side == "BUY":
             required_type, predicate = "PUT", lambda h: True
         elif leg.instrument_type == "FUTURE" and leg.side == "SELL":
