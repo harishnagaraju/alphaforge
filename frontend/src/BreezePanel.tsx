@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Activity, Link2, RefreshCw } from "lucide-react";
 type Props={token:string};
-type Order={id:number;symbol:string;side:string;quantity:number;limitPrice:number;status:string;fillPrice:number};\ntype BrokerPortfolio={funds:Record<string,unknown>;dematHoldings:Record<string,unknown>[];positions:Record<string,unknown>[];syncedAt:string};
+type Order={id:number;symbol:string;side:string;quantity:number;limitPrice:number;status:string;fillPrice:number};
+type BrokerPortfolio={funds:Record<string,unknown>;dematHoldings:Record<string,unknown>[];positions:Record<string,unknown>[];syncedAt:string};
 export default function BreezePanel({token}:Props){
  const api=import.meta.env.VITE_API_BASE_URL||"/api/v1";
  const [appKey,setAppKey]=useState("");const [secretKey,setSecretKey]=useState("");const [apiSession,setApiSession]=useState("");
@@ -10,7 +11,8 @@ export default function BreezePanel({token}:Props){
  const [side,setSide]=useState("BUY");const [qty,setQty]=useState("1");const [limit,setLimit]=useState("");
  const [orders,setOrders]=useState<Order[]>([]);const [brokerPortfolio,setBrokerPortfolio]=useState<BrokerPortfolio|null>(null);const [portfolioBusy,setPortfolioBusy]=useState(false);const [message,setMessage]=useState("");const [busy,setBusy]=useState(false);
  async function call(path:string,init:RequestInit={}){const headers=new Headers(init.headers);headers.set("Authorization","Bearer "+token);if(init.body)headers.set("Content-Type","application/json");const res=await fetch(api+path,{...init,headers});const data=await res.json();if(!res.ok)throw new Error(data.error||"Request failed");return data}
- async function refresh(){try{const [s,o]=await Promise.all([call("/broker/breeze/status"),call("/paper/orders")]);setConnected(!!s.connected);setExpiresAt(s.expiresAt||"");setOrders(o.items||[]);if(s.connected){try{const p=await call("/broker/breeze/portfolio");setBrokerPortfolio(p)}catch(e){setBrokerPortfolio(null);setMessage(e instanceof Error?e.message:"Could not sync broker portfolio")}}else{setBrokerPortfolio(null)}}catch(e){setMessage(e instanceof Error?e.message:"Could not refresh V6 status")}}\n async function syncPortfolio(){setPortfolioBusy(true);setMessage("");try{const p=await call("/broker/breeze/portfolio");setBrokerPortfolio(p)}catch(e){setMessage(e instanceof Error?e.message:"Broker portfolio sync failed")}finally{setPortfolioBusy(false)}}
+ async function refresh(){try{const [s,o]=await Promise.all([call("/broker/breeze/status"),call("/paper/orders")]);setConnected(!!s.connected);setExpiresAt(s.expiresAt||"");setOrders(o.items||[]);if(s.connected){try{const p=await call("/broker/breeze/portfolio");setBrokerPortfolio(p)}catch(e){setBrokerPortfolio(null);setMessage(e instanceof Error?e.message:"Could not sync broker portfolio")}}else{setBrokerPortfolio(null)}}catch(e){setMessage(e instanceof Error?e.message:"Could not refresh V6 status")}}
+ async function syncPortfolio(){setPortfolioBusy(true);setMessage("");try{const p=await call("/broker/breeze/portfolio");setBrokerPortfolio(p)}catch(e){setMessage(e instanceof Error?e.message:"Broker portfolio sync failed")}finally{setPortfolioBusy(false)}}
  useEffect(()=>{refresh()},[token]);
  async function openLogin(){try{const x=await call("/broker/breeze/login-url",{method:"POST",body:JSON.stringify({appKey})});window.open(x.loginUrl,"_blank","noopener,noreferrer")}catch(e){setMessage(e instanceof Error?e.message:"Could not open ICICI login")}}
  async function connect(e:FormEvent){e.preventDefault();setBusy(true);setMessage("");try{await call("/broker/breeze/session",{method:"POST",body:JSON.stringify({appKey,secretKey,apiSession})});setApiSession("");setSecretKey("");setMessage("Breeze session connected and encrypted on the server.");await refresh()}catch(e){setMessage(e instanceof Error?e.message:"Breeze connection failed")}finally{setBusy(false)}}
