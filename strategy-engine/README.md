@@ -1,33 +1,27 @@
 # AlphaForge Strategy Engine
 
-This directory is the product's strategy-engineering workspace and architecture record. The executable Go strategy package lives at `backend/strategy-engine`; the browser terminal lives at `frontend/src/StrategyTerminal.tsx`.
+This directory is the product's strategy-engineering workspace. The executable Go decision contract lives at `backend/strategy-engine`; predictive model research lives at `strategy-engine/training`; the browser terminal lives at `frontend/src/StrategyTerminal.tsx`.
 
 ## Product scope
-Only three trading segments are in scope: cash equities, equity futures and equity options. ICICI Direct Breeze is an adapter for market data and eventual order execution, not a competing broker UI.
+Only three trading segments are in scope: cash equities, equity futures and equity options. ICICI Direct Breeze is a market-data and eventual execution adapter, not a competing broker UI.
 
-## Architecture
+## Intelligence architecture
 1. Market-data adapters: Breeze first; preserve timestamps, exchange/segment identifiers, quote quality and source provenance.
-2. Feature pipeline: trend, momentum, relative volume, volatility, open interest, futures basis/rollover, option-chain liquidity, IV and Greeks.
-3. Strategy engines: separate equity, futures and options models behind a common decision contract.
-4. Risk governor: capital budget, per-trade risk, segment exposure, liquidity/spread gates, daily loss/drawdown limits, stale-data rejection and kill switch.
-5. Portfolio allocator: resolve conflicts and allocate risk across strategies.
-6. Execution adapter: broker-specific order validation, rate limits, order-state reconciliation, partial fills, retries and square-off rules.
-7. Research/learning loop: reproducible backtests, walk-forward validation, paper/live shadow comparisons, drift monitoring and versioned model registry.
+2. Point-in-time feature pipeline: price/returns, trend, momentum, relative volume, volatility, OI, futures basis/rollover, option-chain liquidity, IV and Greeks.
+3. Separate predictive models for EQUITY, FUTURES and OPTIONS, with explicit feature and label definitions.
+4. Chronological research: purged walk-forward training, untouched final holdout, net-of-cost evaluation, regime analysis and reproducible dataset/model versions.
+5. Risk governor: capital budget, per-trade risk, segment exposure, liquidity/spread gates, daily loss/drawdown limits, stale-data rejection and kill switch.
+6. Portfolio allocator and paper execution: overlap-aware capital allocation, order-state reconciliation, partial fills and realistic costs.
+7. Monitored model registry: versioning, drift monitoring, challenger/shadow testing and explicit promotion approvals.
 
-## Current implementation status
-- Initial deterministic scoring contract for Equity/Futures/Options is implemented in `backend/strategy-engine`.
-- Authenticated `POST /api/v1/strategy/evaluate` evaluates a caller-supplied, timestamped feature snapshot.
-- Output actions are `NO_TRADE`, `WATCH` or `PAPER_CANDIDATE`; execution is hard-disabled.
-- The UI is repositioned around the three specialised engines and shared risk governor.
-- No live feed ingestion, backtester, trained ML model, autonomous scheduler or live order placement is claimed by this foundation.
+## Implemented foundation
+- Existing deterministic Go scoring contract is retained as a non-production research baseline only; it is not a trained predictive model.
+- New Python trainer creates separate gradient-boosted classification models for Equity, Futures and Options.
+- Training labels compare instrument forward returns with supplied round-trip costs; forward returns are never model features.
+- Expanding chronological walk-forward folds, purge gap, fold metrics, dataset SHA-256 and conservative paper-review gates are implemented.
+- Model artifacts are explicitly marked research-only; no live execution or production auto-loading is enabled.
 
-## Safety and validation gates
-No strategy is promoted based on a single backtest. Require realistic brokerage/taxes/slippage, survivorship-bias controls, out-of-sample and walk-forward tests, regime analysis, paper forward-testing, risk-limit tests and operational kill-switch tests. Live execution remains disabled until broker/API permissions and applicable Indian regulatory/exchange requirements are confirmed.
+## Evidence required before claiming predictive value
+Use verified historical and Breeze data with point-in-time instrument metadata. Validate fills, brokerage, taxes, exchange charges, spread, slippage, market impact, corporate actions, futures rollover and option expiry. Require a final untouched holdout, multiple market regimes, robust parameter sensitivity, sufficient trade count, drawdown controls and forward paper testing. Avoid look-ahead, survivorship, selection and overlapping-label leakage.
 
-## Next build sequence
-1. Breeze instrument/quote/option-chain adapters with normalized timestamps and data-quality checks.
-2. Historical data model and reproducible backtesting engine for all three segments.
-3. Independent strategy families and parameter/version registry.
-4. Portfolio-level risk governor and event-driven paper execution.
-5. Performance analytics and monitored promotion gates.
-6. Broker execution only after explicit operational and regulatory readiness.
+No strategy is promoted based on a single backtest. A paper-review gate is not proof of profitability. Live execution remains disabled until model evidence, operational controls, broker/API permissions and applicable Indian regulatory/exchange requirements are independently confirmed.
