@@ -33,7 +33,23 @@ Set `JWT_SECRET` to a random value of at least 32 characters. Authentication req
 
 Routes: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, plus authenticated holdings and alert CRUD routes. Keep the JWT secret and registration invite private, use HTTPS, and rotate the JWT secret to invalidate all active sessions. Registration is intentionally invite-only; there is no public account creation by default.
 
-Alert rules remain stored but are not evaluated or sent as notifications until ICICI Breeze market data is implemented in V6. Live quotes and market data belong to Breeze; no separate live NSE feed is planned.
+## ICICI Direct Breeze V6 and paper trading
+
+Set `BREEZE_ENCRYPTION_KEY` to base64 encoding of 32 cryptographically random bytes. Each authenticated account supplies its own App Key, Secret Key and one-time `API_Session`. AlphaForge exchanges that value through Breeze Customer Details and encrypts the App Key, Secret Key and resulting session token with AES-256-GCM before storing them in PostgreSQL. The one-time API_Session is not persisted. Session expiry is midnight Asia/Kolkata. Broker secrets are never returned by API responses.
+
+Authenticated routes:
+- `POST /api/v1/broker/breeze/login-url` with `{"appKey":"..." }` returns the ICICI login URL.
+- `POST /api/v1/broker/breeze/session` with `{"appKey":"...","secretKey":"...","apiSession":"..." }` exchanges and securely stores the session.
+- `GET /api/v1/broker/breeze/status`, `DELETE /api/v1/broker/breeze/session`.
+- `POST /api/v1/broker/breeze/quote` with `{"symbol":"INFY","exchange":"NSE"}` fetches a live NSE cash quote.
+- `GET/POST /api/v1/paper/orders`; `POST /api/v1/paper/orders/{id}/simulate`; `DELETE /api/v1/paper/orders/{id}`.
+
+Paper orders are limit-only and are never sent to ICICI. Simulation obtains a fresh Breeze LTP and marks an order filled at its limit price only when the limit is crossed (BUY when LTP <= limit; SELL when LTP >= limit). This is a simplified paper fill model, not exchange execution. A 90-calls-per-minute process-level guard leaves headroom under Breeze's published 100/minute cap; ICICI's 5,000/day cap still applies. Quote adapter currently supports NSE cash only. No live order placement endpoint exists.
+
+The user completes ICICI login and OTP, then submits the returned API_Session to the authenticated exchange endpoint. Callback handoff automation is not enabled yet. Reconnect each trading day because the session expires by midnight IST.
+
+Alert rules remain stored but are not evaluated or delivered yet. No separate live NSE feed is planned.
+
 
 ## Configuration
 

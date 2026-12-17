@@ -15,13 +15,13 @@ import (
  "time"
 )
 
-type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode string }
+type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode, breezeEncryptionKey string }
 func loadConfig() config {
  addr:=os.Getenv("ADDR"); if addr=="" {addr=":8080"}
  model:=os.Getenv("OPENROUTER_MODEL"); if model=="" {model="google/gemini-2.5-flash"}
- return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE")}
+ return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE"),breezeEncryptionKey:os.Getenv("BREEZE_ENCRYPTION_KEY")}
 }
-type server struct { cfg config; httpClient *http.Client; db *sql.DB; scannerMu sync.Mutex; scanner *scannerStore }
+type server struct { cfg config; httpClient *http.Client; db *sql.DB; scannerMu sync.Mutex; scanner *scannerStore; breezeLimiter *breezeLimiter }
 func(s *server)routes()http.Handler{
  mux:=http.NewServeMux()
  mux.HandleFunc("GET /health",s.health)
@@ -33,6 +33,15 @@ func(s *server)routes()http.Handler{
  mux.HandleFunc("POST /api/v1/auth/register",s.register)
  mux.HandleFunc("POST /api/v1/auth/login",s.login)
  mux.Handle("GET /api/v1/auth/me",s.authRequired(http.HandlerFunc(s.me)))
+ mux.Handle("POST /api/v1/broker/breeze/login-url",s.authRequired(http.HandlerFunc(s.breezeLoginURL)))
+ mux.Handle("POST /api/v1/broker/breeze/session",s.authRequired(http.HandlerFunc(s.connectBreeze)))
+ mux.Handle("GET /api/v1/broker/breeze/status",s.authRequired(http.HandlerFunc(s.breezeStatus)))
+ mux.Handle("DELETE /api/v1/broker/breeze/session",s.authRequired(http.HandlerFunc(s.disconnectBreeze)))
+ mux.Handle("POST /api/v1/broker/breeze/quote",s.authRequired(http.HandlerFunc(s.getBreezeQuote)))
+ mux.Handle("GET /api/v1/paper/orders",s.authRequired(http.HandlerFunc(s.listPaperOrders)))
+ mux.Handle("POST /api/v1/paper/orders",s.authRequired(http.HandlerFunc(s.createPaperOrder)))
+ mux.Handle("POST /api/v1/paper/orders/{id}/simulate",s.authRequired(http.HandlerFunc(s.simulatePaperOrder)))
+ mux.Handle("DELETE /api/v1/paper/orders/{id}",s.authRequired(http.HandlerFunc(s.cancelPaperOrder)))
  mux.Handle("GET /api/v1/portfolio/holdings",s.authRequired(http.HandlerFunc(s.listHoldings)))
  mux.Handle("POST /api/v1/portfolio/holdings",s.authRequired(http.HandlerFunc(s.createHolding)))
  mux.Handle("DELETE /api/v1/portfolio/holdings/{id}",s.authRequired(http.HandlerFunc(s.deleteHolding)))
@@ -49,9 +58,10 @@ func(s *server)cors(next http.Handler)http.Handler{return http.HandlerFunc(func(
 })}
 func writeJSON(w http.ResponseWriter,status int,value any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(value)}
 func(s *server)health(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"ok":true,"service":"alphaforge-api","database":s.db!=nil})}
+func brokerModuleStatus(s *server)string{if s.db==nil{return "requires_postgresql"};if s.cfg.breezeEncryptionKey==""{return "requires_breeze_encryption_key"};return "available"}
 func(s *server)status(w http.ResponseWriter,_ *http.Request){
  storage:="memory";if s.db!=nil{storage="postgresql"}
- writeJSON(w,200,map[string]any{"service":"AlphaForge","apiVersion":"v1","aiConfigured":s.cfg.openRouterKey!="","storage":storage,"modules":map[string]string{"research":"available","news":"available","historicalScanner":"available","portfolio":portfolioModuleStatus(s.db),"authentication":authModuleStatus(s), "paperTrading":"planned","brokerIntegration":"planned","liveNSE":"deferred"}})
+ writeJSON(w,200,map[string]any{"service":"AlphaForge","apiVersion":"v1","aiConfigured":s.cfg.openRouterKey!="","storage":storage,"modules":map[string]string{"research":"available","news":"available","historicalScanner":"available","portfolio":portfolioModuleStatus(s.db),"authentication":authModuleStatus(s), "paperTrading":"available","brokerIntegration":brokerModuleStatus(s),"liveNSE":"deferred"}})
 }
 type researchRequest struct{Symbol string `json:"symbol"`;Exchange string `json:"exchange"`;ScanData string `json:"scanData"`;Question string `json:"question"`}
 func(s *server)research(w http.ResponseWriter,r *http.Request){
