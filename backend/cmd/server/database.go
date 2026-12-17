@@ -48,8 +48,11 @@ CREATE TABLE IF NOT EXISTS users (
  id BIGSERIAL PRIMARY KEY,
  email TEXT NOT NULL UNIQUE,
  password_hash TEXT NOT NULL,
+ phone_e164 TEXT,
  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_e164 TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_e164 ON users(phone_e164) WHERE phone_e164 IS NOT NULL;
 CREATE TABLE IF NOT EXISTS portfolio_holdings (
  id BIGSERIAL PRIMARY KEY,
  workspace_id TEXT NOT NULL,
@@ -93,6 +96,17 @@ CREATE TABLE IF NOT EXISTS paper_orders (
 CREATE INDEX IF NOT EXISTS idx_paper_orders_user ON paper_orders(user_id,created_at DESC);
 INSERT INTO schema_migrations(version) VALUES (4) ON CONFLICT (version) DO NOTHING;
 INSERT INTO schema_migrations(version) VALUES (5) ON CONFLICT (version) DO NOTHING;
+CREATE TABLE IF NOT EXISTS password_reset_otps (
+ user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+ otp_hash BYTEA NOT NULL,
+ expires_at TIMESTAMPTZ NOT NULL,
+ attempts INTEGER NOT NULL DEFAULT 0,
+ last_sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ window_started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+ daily_count INTEGER NOT NULL DEFAULT 1
+);
+CREATE INDEX IF NOT EXISTS idx_password_reset_otp_expiry ON password_reset_otps(expires_at);
+INSERT INTO schema_migrations(version) VALUES (7) ON CONFLICT (version) DO NOTHING;
 CREATE TABLE IF NOT EXISTS password_reset_tokens (
  user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
  token_hash BYTEA NOT NULL UNIQUE,
