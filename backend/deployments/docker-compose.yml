@@ -1,3 +1,4 @@
+name: alphaforge-fresh
 services:
   db:
     image: postgres:16-alpine
@@ -5,13 +6,16 @@ services:
     environment:
       POSTGRES_DB: alphaforge
       POSTGRES_USER: alphaforge
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
-    volumes: [alphaforge-data:/var/lib/postgresql/data]
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in backend/deployments/.env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U alphaforge -d alphaforge"]
       interval: 5s
       timeout: 3s
       retries: 20
+    networks: [internal]
+
   api:
     build:
       context: ..
@@ -21,13 +25,52 @@ services:
       ADDR: ":8080"
       DATABASE_URL: postgres://alphaforge:${POSTGRES_PASSWORD}@db:5432/alphaforge?sslmode=disable
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
-      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      REGISTRATION_INVITE_CODE: ${REGISTRATION_INVITE_CODE:?Set REGISTRATION_INVITE_CODE}
+      BREEZE_ENCRYPTION_KEY: ${BREEZE_ENCRYPTION_KEY:?Set BREEZE_ENCRYPTION_KEY}
+      FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-https://alphaforge.skillsifter.in}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemini-2.5-flash}
-      NEWS_RSS_URLS: ${NEWS_RSS_URLS}
-    ports: ["8080:8080"]
+      NEWS_RSS_URLS: ${NEWS_RSS_URLS:-}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_OTP_TEMPLATE: ${WHATSAPP_OTP_TEMPLATE:-alphaforge_otp}
+      WHATSAPP_OTP_LANGUAGE: ${WHATSAPP_OTP_LANGUAGE:-en_US}
+      WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-v27.0}
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 15s
+    networks: [internal]
+
+  web:
+    build:
+      context: ../..
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_BIND_PORT:-8088}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks: [internal]
+
 volumes:
-  alphaforge-data:
+  postgres-data:
+    name: alphaforge-fresh-postgres-data
+
+networks:
+  internal:
+    name: alphaforge-fresh-internal
+    driver: bridge
