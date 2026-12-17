@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -25,7 +26,7 @@ func loadConfig() config {
 	return config{addr: addr, frontendOrigin: os.Getenv("FRONTEND_ORIGIN"), openRouterKey: os.Getenv("OPENROUTER_API_KEY"), openRouterModel: model}
 }
 
-type server struct { cfg config; httpClient *http.Client }
+type server struct { cfg config; httpClient *http.Client; scannerMu sync.Mutex; scanner *scannerStore }
 
 func (s *server) routes() http.Handler {
 	mux := http.NewServeMux()
@@ -33,6 +34,8 @@ func (s *server) routes() http.Handler {
 	mux.HandleFunc("GET /api/v1/status", s.status)
 	mux.HandleFunc("POST /api/v1/research", s.research)
 	mux.HandleFunc("GET /api/v1/news", s.news)
+	mux.HandleFunc("POST /api/v1/scanner/import", s.importBhavcopy)
+	mux.HandleFunc("GET /api/v1/scanner", s.scan)
 	return s.cors(mux)
 }
 
