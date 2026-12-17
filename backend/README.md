@@ -17,7 +17,7 @@ go run ./cmd/server
 - `GET /health` — process health.
 - `GET /api/v1/status` — API and module availability.
 - `POST /api/v1/research` — OpenRouter-backed equity research. Request JSON: `{"symbol":"RELIANCE","exchange":"NSE","question":"Assess key risks"}`.
-- `GET /api/v1/news` — fetch configured RSS 2.0 and Atom feeds, deduplicate items, attribute source host, and attach a transparent keyword sentiment label.
+- `GET /api/v1/news` — fetch configured RSS 2.0 and Atom feeds, deduplicate items, attribute source host, and attach a transparent keyword sentiment label.\n- `POST /api/v1/scanner/import` — multipart upload of one historical NSE bhavcopy CSV (`file`, optional `date=YYYY-MM-DD`). Accepts legacy NSE bhavcopy headers and stores EQ rows in memory.\n- `GET /api/v1/scanner?date=YYYY-MM-DD&minRelativeVolume=1.5` — scan an imported session against up to five previously imported sessions for the same symbol.
 
 ## Configuration
 
@@ -31,4 +31,4 @@ News sentiment is a simple keyword heuristic, not verified financial analysis. F
 
 ## Not implemented yet
 
-Authentication, persisted historical bhavcopy scanner, database-backed holdings and alerts, paper-order ledger, and ICICI Breeze session/market-data integration are still pending. No separate live NSE data feed is planned: live quotes and market data belong to the ICICI Breeze adapter in V6.0. Live broker orders must remain disabled until the Breeze session lifecycle and order safeguards are verified. V7.0 remains deferred.
+Authentication, persistent scanner storage (current imports are memory-only), automated historical archive ingestion, database-backed holdings and alerts, paper-order ledger, and ICICI Breeze session/market-data integration are still pending. No separate live NSE data feed is planned: live quotes and market data belong to the ICICI Breeze adapter in V6.0. Live broker orders must remain disabled until the Breeze session lifecycle and order safeguards are verified. V7.0 remains deferred.
