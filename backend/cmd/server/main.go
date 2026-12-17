@@ -15,11 +15,11 @@ import (
  "time"
 )
 
-type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode, breezeEncryptionKey, smtpHost, smtpPort, smtpUsername, smtpPassword, smtpFrom, publicAppURL string }
+type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode, breezeEncryptionKey, whatsappToken, whatsappPhoneNumberID, whatsappTemplate, whatsappTemplateLanguage, whatsappGraphVersion string }
 func loadConfig() config {
  addr:=os.Getenv("ADDR"); if addr=="" {addr=":8080"}
  model:=os.Getenv("OPENROUTER_MODEL"); if model=="" {model="google/gemini-2.5-flash"}
- return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE"),breezeEncryptionKey:os.Getenv("BREEZE_ENCRYPTION_KEY"),smtpHost:os.Getenv("SMTP_HOST"),smtpPort:os.Getenv("SMTP_PORT"),smtpUsername:os.Getenv("SMTP_USERNAME"),smtpPassword:os.Getenv("SMTP_PASSWORD"),smtpFrom:os.Getenv("SMTP_FROM"),publicAppURL:os.Getenv("PUBLIC_APP_URL")}
+ return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE"),breezeEncryptionKey:os.Getenv("BREEZE_ENCRYPTION_KEY"),whatsappToken:os.Getenv("WHATSAPP_ACCESS_TOKEN"),whatsappPhoneNumberID:os.Getenv("WHATSAPP_PHONE_NUMBER_ID"),whatsappTemplate:os.Getenv("WHATSAPP_OTP_TEMPLATE"),whatsappTemplateLanguage:os.Getenv("WHATSAPP_OTP_LANGUAGE"),whatsappGraphVersion:os.Getenv("WHATSAPP_GRAPH_VERSION")}
 }
 type server struct { cfg config; httpClient *http.Client; db *sql.DB; scannerMu sync.Mutex; scanner *scannerStore; breezeLimiter *breezeLimiter }
 func(s *server)routes()http.Handler{
@@ -34,8 +34,8 @@ func(s *server)routes()http.Handler{
  mux.HandleFunc("GET /api/v1/scanner",s.scan)
  mux.HandleFunc("POST /api/v1/auth/register",s.register)
  mux.HandleFunc("POST /api/v1/auth/login",s.login)
- mux.HandleFunc("POST /api/v1/auth/password-reset/request",s.requestPasswordReset)
- mux.HandleFunc("POST /api/v1/auth/password-reset/confirm",s.resetPassword)
+ mux.HandleFunc("POST /api/v1/auth/password-reset/otp/request",s.requestPasswordResetOTP)
+ mux.HandleFunc("POST /api/v1/auth/password-reset/otp/verify",s.verifyPasswordResetOTP)
  mux.Handle("GET /api/v1/auth/me",s.authRequired(http.HandlerFunc(s.me)))
  mux.Handle("POST /api/v1/broker/breeze/login-url",s.authRequired(http.HandlerFunc(s.breezeLoginURL)))
  mux.Handle("POST /api/v1/broker/breeze/session",s.authRequired(http.HandlerFunc(s.connectBreeze)))
