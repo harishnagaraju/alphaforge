@@ -51,8 +51,6 @@ class EquityPosition:
         gross = self.quantity * (price - self.entry_price)
         if self.cost_model is not None:
             exit_cost = float(self.cost_model.side_cost("SELL", self.quantity, D(str(price))).total)
-            # DP debit is charged once per symbol/ISIN per sell date by the simulator.
-            exit_cost -= float(self.cost_model.schedule.dp_charge_per_sell_order)
             return gross - self.entry_cost - exit_cost + self.dividends_received
         return (gross - self.entry_notional * self.round_trip_cost_bps / 10000.0
                 + self.dividends_received)
@@ -154,7 +152,8 @@ class EquityPortfolioSimulator:
             position.dp_costs_paid += float(dp_due)
         else:
             exit_cost = position.entry_notional * (position.round_trip_cost_bps / 2.0) / 10000.0
-        net_pnl = position.net_pnl_at(price)
+        net_pnl = (exit_notional - position.entry_notional
+                   - position.entry_cost - exit_cost + position.dividends_received)
         self.cash += exit_notional - exit_cost
         self.realized_net_pnl += net_pnl
         position.status = "CLOSED"
@@ -165,6 +164,7 @@ class EquityPortfolioSimulator:
                  "exit_price": price, "net_pnl": net_pnl,
                  "entry_cost": position.entry_cost, "exit_cost": exit_cost,
                  "total_transaction_cost": position.entry_cost + exit_cost,
+                 "dp_charge": position.dp_costs_paid,
                  "cost_model": "ICICI_PRIME999_NSE_DELIVERY" if position.cost_model else "LEGACY_ROUND_TRIP_BPS",
                  "net_return": net_pnl / position.entry_notional,
                  "reason": reason, "owner_approved": owner_approved}

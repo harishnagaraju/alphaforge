@@ -50,8 +50,7 @@ class EquityPortfolioSimulatorTests(unittest.TestCase):
         sim.on_trading_session(date(2025, 1, 2), {"ABC": 110})
         closes = [e for e in sim.events if e["type"] == "POSITION_CLOSED"]
         self.assertEqual(len(closes), 2)
-        self.assertEqual(sum(e["exit_cost"] for e in closes),
-                         sum(e["exit_cost"] - 20 for e in closes) + 20)
+        self.assertEqual(sum(e["dp_charge"] for e in closes), 20.0)
 
     def test_legacy_basis_point_fallback_remains_explicit(self):
         p = self.open_one(20)
