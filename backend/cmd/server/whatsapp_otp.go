@@ -167,6 +167,7 @@ func (s *server) sendWhatsAppOTP(ctx context.Context, to, otp string) error {
 	if version == "" { version = "v27.0" }
 	payload := map[string]any{
 		"messaging_product": "whatsapp",
+		"recipient_type": "individual",
 		"to": strings.TrimPrefix(to, "+"),
 		"type": "template",
 		"template": map[string]any{
