@@ -69,9 +69,9 @@ func (s *server) login(w http.ResponseWriter,r *http.Request){
  writeJSON(w,200,map[string]any{"token":token,"tokenType":"Bearer","expiresAt":expires,"user":map[string]any{"id":id,"email":email}})
 }
 func (s *server) me(w http.ResponseWriter,r *http.Request){
- claims:=r.Context().Value(authContextKey{}).(tokenClaims);var email string
- if err:=s.db.QueryRowContext(r.Context(),`SELECT email FROM users WHERE id=$1`,claims.UserID).Scan(&email);err!=nil{writeJSON(w,401,map[string]string{"error":"Account no longer exists"});return}
- writeJSON(w,200,map[string]any{"id":claims.UserID,"email":email})
+ claims:=r.Context().Value(authContextKey{}).(tokenClaims);var email,phone string
+ if err:=s.db.QueryRowContext(r.Context(),`SELECT email,COALESCE(phone_e164,'') FROM users WHERE id=$1`,claims.UserID).Scan(&email,&phone);err!=nil{writeJSON(w,401,map[string]string{"error":"Account no longer exists"});return}
+ writeJSON(w,200,map[string]any{"id":claims.UserID,"email":email,"phone":phone})
 }
 func issueToken(id int64,secret string)(string,int64,error){
  now:=time.Now().UTC();claims:=tokenClaims{UserID:id,Issued:now.Unix(),Expires:now.Add(12*time.Hour).Unix()}
