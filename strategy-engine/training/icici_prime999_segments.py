@@ -39,9 +39,9 @@ class Prime999OptionsCostModel:
 
     def side_cost(self, side: str, lots: int, lot_size: int, premium: D) -> dict:
         from decimal import ROUND_HALF_UP
-        if side not in ("BUY", "SELL") or isinstance(lots, bool) or lots <= 0:
+        if side not in ("BUY", "SELL") or isinstance(lots, bool) or not isinstance(lots, int) or lots <= 0:
             raise ValueError("side must be BUY/SELL and lots must be positive")
-        if isinstance(lot_size, bool) or lot_size <= 0 or not isinstance(premium, D) or not premium.is_finite() or premium <= 0:
+        if isinstance(lot_size, bool) or not isinstance(lot_size, int) or lot_size <= 0 or not isinstance(premium, D) or not premium.is_finite() or premium <= 0:
             raise ValueError("lot_size and premium must be positive")
         paise = D("0.01")
         money = lambda x: x.quantize(paise, rounding=ROUND_HALF_UP)
