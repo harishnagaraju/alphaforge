@@ -26,6 +26,8 @@ func(s *server)routes()http.Handler{
  mux:=http.NewServeMux()
  mux.HandleFunc("GET /health",s.health)
  mux.HandleFunc("GET /api/v1/status",s.status)
+ mux.HandleFunc("GET /api/icici/auth/callback",s.breezeCallbackPage)
+ mux.HandleFunc("POST /api/icici/auth/callback",s.breezeCallbackPage)
  mux.HandleFunc("POST /api/v1/research",s.research)
  mux.HandleFunc("GET /api/v1/news",s.news)
  mux.HandleFunc("POST /api/v1/scanner/import",s.importBhavcopy)

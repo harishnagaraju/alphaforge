@@ -46,7 +46,7 @@ Authenticated routes:
 
 Paper orders are limit-only and are never sent to ICICI. Simulation obtains a fresh Breeze LTP and marks an order filled at its limit price only when the limit is crossed (BUY when LTP <= limit; SELL when LTP >= limit). This is a simplified paper fill model, not exchange execution. A 90-calls-per-minute process-level guard leaves headroom under Breeze's published 100/minute cap; ICICI's 5,000/day cap still applies. Quote adapter currently supports NSE cash only. No live order placement endpoint exists.
 
-The user completes ICICI login and OTP, then submits the returned API_Session to the authenticated exchange endpoint. Callback handoff automation is not enabled yet. Reconnect each trading day because the session expires by midnight IST.
+The configured callback path `/api/icici/auth/callback` accepts the ICICI redirect and presents the one-time API_Session for copying into the authenticated AlphaForge session-exchange form. The callback page is no-store and does not persist the API_Session. Complete ICICI login and OTP, copy the value, then submit it in AlphaForge. Fully automatic callback-to-user session binding is not enabled yet. Reconnect each trading day because the session expires by midnight IST.
 
 Alert rules remain stored but are not evaluated or delivered yet. No separate live NSE feed is planned.
 

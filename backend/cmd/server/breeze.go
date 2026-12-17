@@ -12,6 +12,7 @@ import (
  "encoding/json"
  "errors"
  "fmt"
+ "html"
  "io"
  "net/http"
  "net/url"
@@ -88,3 +89,15 @@ func(s *server)simulatePaperOrder(w http.ResponseWriter,r *http.Request){uid,_:=
  q,err:=s.breezeQuoteForUser(r.Context(),uid,symbol);if err!=nil{writeJSON(w,502,map[string]string{"error":"A current Breeze quote is required: "+err.Error()});return};crossed:=(side=="BUY"&&q.LTP<=limit)||(side=="SELL"&&q.LTP>=limit);if !crossed{writeJSON(w,200,map[string]any{"filled":false,"status":"OPEN","ltp":q.LTP,"limitPrice":limit,"message":"Limit price not reached; paper order remains open."});return}
  res,err:=s.db.ExecContext(r.Context(),`UPDATE paper_orders SET status='FILLED',fill_price=$1,filled_at=NOW(),quote_ltp=$2 WHERE id=$3 AND user_id=$4 AND status='OPEN'`,limit,q.LTP,id,uid);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not record paper fill"});return};n,_:=res.RowsAffected();if n==0{writeJSON(w,409,map[string]string{"error":"Paper order changed; refresh and retry"});return};writeJSON(w,200,map[string]any{"filled":true,"status":"FILLED","fillPrice":limit,"quoteLTP":q.LTP,"quoteTime":q.LastTradeTime,"quantity":qty,"side":side,"symbol":symbol,"mode":"paper_only"})}
 func(s *server)cancelPaperOrder(w http.ResponseWriter,r *http.Request){uid,_:=userIDFromRequest(r);id,err:=strconv.ParseInt(r.PathValue("id"),10,64);if err!=nil||id<=0{writeJSON(w,400,map[string]string{"error":"Invalid paper order ID"});return};res,err:=s.db.ExecContext(r.Context(),`UPDATE paper_orders SET status='CANCELLED' WHERE id=$1 AND user_id=$2 AND status='OPEN'`,id,uid);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not cancel paper order"});return};n,_:=res.RowsAffected();if n==0{writeJSON(w,404,map[string]string{"error":"Open paper order not found"});return};writeJSON(w,200,map[string]bool{"cancelled":true})}
+
+func(s *server)breezeCallbackPage(w http.ResponseWriter,r *http.Request){
+ w.Header().Set("Cache-Control","no-store, no-cache, must-revalidate")
+ w.Header().Set("Pragma","no-cache")
+ w.Header().Set("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'")
+ session:=strings.TrimSpace(r.URL.Query().Get("API_Session"))
+ if session==""{session=strings.TrimSpace(r.URL.Query().Get("api_session"))}
+ if r.Method==http.MethodPost{_ = r.ParseForm();if session==""{session=strings.TrimSpace(r.FormValue("API_Session"))};if session==""{session=strings.TrimSpace(r.FormValue("api_session"))}}
+ w.Header().Set("Content-Type","text/html; charset=utf-8")
+ if session==""{w.WriteHeader(http.StatusBadRequest);_,_=io.WriteString(w,"<!doctype html><html><body><h2>ICICI Breeze login callback</h2><p>No API_Session was received. Complete the ICICI login and OTP flow, then retry.</p></body></html>");return}
+ _,_=io.WriteString(w,"<!doctype html><html><head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>AlphaForge Breeze Login</title></head><body style=\"font-family:system-ui;max-width:680px;margin:48px auto;padding:20px;background:#101827;color:#e8eef7\"><h2>ICICI Breeze login received</h2><p>Copy this one-time API_Session and paste it into AlphaForge → Portfolio → Breeze connection. AlphaForge will exchange it for the session token. Do not share it.</p><input readonly style=\"width:100%;padding:12px;box-sizing:border-box\" value=\""+html.EscapeString(session)+"\"><p>This page does not store the API_Session. Close this tab after connecting.</p></body></html>")
+}
