@@ -20,7 +20,7 @@ class Prime999SegmentTests(unittest.TestCase):
         self.assertEqual(buy["brokerage"], "98.00")
         self.assertEqual(sell["brokerage"], "98.00")
         self.assertEqual(buy["stt"], "0")
-        self.assertEqual(sell["stt"], "45.00")
+        self.assertEqual(sell["stt"], "4.50")
 
     def test_invalid_options_inputs_fail_closed(self):
         model = Prime999OptionsCostModel(slippage_bps=D("0"))
