@@ -1,0 +1,22 @@
+package main
+
+import (
+ "bytes"
+ "encoding/json"
+ "mime/multipart"
+ "net/http"
+ "net/http/httptest"
+ "testing"
+ )
+
+func TestParseHistoricalBhavcopy(t *testing.T){
+ csv:="SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,PREVCLOSE,TOTTRDQTY,TOTTRDVAL,TIMESTAMP\nABC,EQ,100,110,95,108,102,1500,160000,16-Dec-2026\nABC,BE,100,110,95,108,102,999,100000,16-Dec-2026\n"
+ rows,err:=parseBhavcopy(bytes.NewBufferString(csv),"");if err!=nil{t.Fatal(err)};if len(rows)!=1{t.Fatalf("expected only EQ row, got %d",len(rows))};if rows[0].Date!="2026-12-16"||rows[0].Volume!=1500{t.Fatalf("unexpected parsed row: %#v",rows[0])}
+}
+func TestScannerRelativeVolume(t *testing.T){
+ s:=&server{}; importCSV:=func(date,volume string){var body bytes.Buffer;mw:=multipart.NewWriter(&body);_ = mw.WriteField("date",date);part,err:=mw.CreateFormFile("file","bhavcopy.csv");if err!=nil{t.Fatal(err)};_,_=part.Write([]byte("SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,PREVCLOSE,TOTTRDQTY\nABC,EQ,100,110,95,105,100,"+volume+"\n"));_ = mw.Close();req:=httptest.NewRequest(http.MethodPost,"/api/v1/scanner/import",&body);req.Header.Set("Content-Type",mw.FormDataContentType());rec:=httptest.NewRecorder();s.routes().ServeHTTP(rec,req);if rec.Code!=http.StatusOK{t.Fatalf("import %s: %d %s",date,rec.Code,rec.Body.String())}}
+ importCSV("2026-12-14","100");importCSV("2026-12-15","200");importCSV("2026-12-16","450")
+ req:=httptest.NewRequest(http.MethodGet,"/api/v1/scanner?minRelativeVolume=2",nil);rec:=httptest.NewRecorder();s.routes().ServeHTTP(rec,req);if rec.Code!=http.StatusOK{t.Fatalf("scan status=%d",rec.Code)}
+ var got struct { Count int `json:"count"`; Items []scanResult `json:"items"` }; if err:=json.Unmarshal(rec.Body.Bytes(),&got);err!=nil{t.Fatal(err)};if got.Count!=1||len(got.Items)!=1{t.Fatalf("expected one result: %#v",got)};if got.Items[0].RelativeVolume!=3{t.Fatalf("relative volume=%v",got.Items[0].RelativeVolume)}
+}
+func TestParseBhavcopyRejectsInvalidOHLC(t *testing.T){csv:="SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,TOTTRDQTY\nABC,EQ,100,90,95,105,10\n";if _,err:=parseBhavcopy(bytes.NewBufferString(csv),"2026-12-16");err==nil{t.Fatal("expected invalid OHLC error")}}
