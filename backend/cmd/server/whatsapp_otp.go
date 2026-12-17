@@ -231,7 +231,7 @@ func (s *server) requestPhoneLinkOTP(w http.ResponseWriter, r *http.Request) {
 		window_started_at=CASE WHEN phone_verification_otps.window_started_at<NOW()-INTERVAL '24 hours' THEN NOW() ELSE phone_verification_otps.window_started_at END
 		WHERE phone_verification_otps.last_sent_at<NOW()-INTERVAL '60 seconds'
 		AND (phone_verification_otps.window_started_at<NOW()-INTERVAL '24 hours' OR phone_verification_otps.daily_count<5)
-		RETURNING phone_e164`, phone).Scan(&inserted)
+		RETURNING phone_e164`, phone, digest).Scan(&inserted)
 	if err == sql.ErrNoRows {
 		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "Please wait 60 seconds before requesting another code. Daily limit is 5 codes."})
 		return
