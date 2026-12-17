@@ -20,3 +20,7 @@ func TestScannerRelativeVolume(t *testing.T){
  var got struct { Count int `json:"count"`; Items []scanResult `json:"items"` }; if err:=json.Unmarshal(rec.Body.Bytes(),&got);err!=nil{t.Fatal(err)};if got.Count!=1||len(got.Items)!=1{t.Fatalf("expected one result: %#v",got)};if got.Items[0].RelativeVolume!=3{t.Fatalf("relative volume=%v",got.Items[0].RelativeVolume)}
 }
 func TestParseBhavcopyRejectsInvalidOHLC(t *testing.T){csv:="SYMBOL,SERIES,OPEN,HIGH,LOW,CLOSE,TOTTRDQTY\nABC,EQ,100,90,95,105,10\n";if _,err:=parseBhavcopy(bytes.NewBufferString(csv),"2026-12-16");err==nil{t.Fatal("expected invalid OHLC error")}}
+
+func TestParseNSEUDiFFBhavcopy(t *testing.T){
+ csv:="TradDt,TckrSymb,SctySrs,OpnPric,HghPric,LwPric,ClsPric,PrvsClsgPric,TtlTradgVol,TtlTrfVal\n2026-12-17,XYZ,EQ,50,55,49,54,51,25000,1300000\n";rows,err:=parseBhavcopy(bytes.NewBufferString(csv),"");if err!=nil{t.Fatal(err)};if len(rows)!=1{t.Fatalf("rows=%d",len(rows))};if rows[0].Date!="2026-12-17"||rows[0].Volume!=25000||rows[0].TradedValue!=1300000{t.Fatalf("unexpected UDiFF row: %#v",rows[0])}
+}
