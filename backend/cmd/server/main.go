@@ -30,6 +30,13 @@ func(s *server)routes()http.Handler{
  mux.HandleFunc("GET /api/v1/news",s.news)
  mux.HandleFunc("POST /api/v1/scanner/import",s.importBhavcopy)
  mux.HandleFunc("GET /api/v1/scanner",s.scan)
+ mux.HandleFunc("GET /api/v1/portfolio/holdings",s.listHoldings)
+ mux.HandleFunc("POST /api/v1/portfolio/holdings",s.createHolding)
+ mux.HandleFunc("DELETE /api/v1/portfolio/holdings/{id}",s.deleteHolding)
+ mux.HandleFunc("GET /api/v1/portfolio/alerts",s.listAlerts)
+ mux.HandleFunc("POST /api/v1/portfolio/alerts",s.createAlert)
+ mux.HandleFunc("PATCH /api/v1/portfolio/alerts/{id}",s.updateAlert)
+ mux.HandleFunc("DELETE /api/v1/portfolio/alerts/{id}",s.deleteAlert)
  return s.cors(mux)
 }
 func(s *server)cors(next http.Handler)http.Handler{return http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
@@ -41,7 +48,7 @@ func writeJSON(w http.ResponseWriter,status int,value any){w.Header().Set("Conte
 func(s *server)health(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"ok":true,"service":"alphaforge-api","database":s.db!=nil})}
 func(s *server)status(w http.ResponseWriter,_ *http.Request){
  storage:="memory";if s.db!=nil{storage="postgresql"}
- writeJSON(w,200,map[string]any{"service":"AlphaForge","apiVersion":"v1","aiConfigured":s.cfg.openRouterKey!="","storage":storage,"modules":map[string]string{"research":"available","news":"available","historicalScanner":"available","portfolio":"planned","paperTrading":"planned","brokerIntegration":"planned","liveNSE":"deferred"}})
+ writeJSON(w,200,map[string]any{"service":"AlphaForge","apiVersion":"v1","aiConfigured":s.cfg.openRouterKey!="","storage":storage,"modules":map[string]string{"research":"available","news":"available","historicalScanner":"available","portfolio":portfolioModuleStatus(s.db),"paperTrading":"planned","brokerIntegration":"planned","liveNSE":"deferred"}})
 }
 type researchRequest struct{Symbol string `json:"symbol"`;Exchange string `json:"exchange"`;ScanData string `json:"scanData"`;Question string `json:"question"`}
 func(s *server)research(w http.ResponseWriter,r *http.Request){

@@ -27,7 +27,7 @@ Set `DATABASE_URL` to enable PostgreSQL. Startup connects with a short timeout, 
 
 Schema migration: `migrations/001_bhavcopy.sql`. The server applies the same initial schema automatically. Leave `DATABASE_URL` unset to use the in-memory development store.
 
-## Configuration
+## Portfolio and alerts (V5 groundwork)\n\nWith PostgreSQL enabled, portfolio endpoints persist holdings and alert rules per workspace. Send an `X-Workspace-ID` header (1-80 alphanumeric, dot, underscore or hyphen characters) to every portfolio request. Holdings are upserted by workspace, symbol and exchange. Alert conditions supported: `price_above`, `price_below`, `volume_multiple`, `change_percent_above`, `change_percent_below`. Alert rules are stored and can be enabled/disabled or deleted; they are not evaluated or sent as notifications until ICICI Breeze market data is implemented in V6. The API currently has no user authentication/authorization; workspace IDs are only data partition keys, not security credentials. Do not expose these routes publicly or store real user portfolios until authentication and ownership checks are implemented.\n\n## Configuration
 
 - `ADDR` (default `:8080`)
 - `FRONTEND_ORIGIN` (optional exact CORS origin)
