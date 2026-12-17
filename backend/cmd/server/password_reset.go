@@ -6,6 +6,7 @@ import (
 	"crypto/subtle"
 	"encoding/base64"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"net/smtp"
@@ -61,8 +62,8 @@ func (s *server) requestPasswordReset(w http.ResponseWriter, r *http.Request) {
 	resetURL := strings.TrimRight(s.cfg.publicAppURL, "/") + "/reset-password?token=" + url.QueryEscape(token)
 	body := "A password reset was requested for your AlphaForge account.\r\n\r\nOpen this link within 30 minutes to choose a new password:\r\n" + resetURL + "\r\n\r\nIf you did not request this, you can ignore this email.\r\n"
 	if err := s.sendResetEmail(email, "Reset your AlphaForge password", body); err != nil {
-		_, _ = s.db.ExecContext(r.Context(), `DELETE FROM password_reset_tokens WHERE user_id=$1`, userID)
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": "Could not send reset email. Please try again later."})
+		log.Printf("AlphaForge password reset email delivery failed: %v", err)
+		writeJSON(w, http.StatusOK, map[string]string{"message": "If an account exists for that email, password reset instructions will be sent."})
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"message": "If an account exists for that email, password reset instructions will be sent."})
