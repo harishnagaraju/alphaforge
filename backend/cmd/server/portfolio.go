@@ -90,7 +90,7 @@ func (s *server) listAlerts(w http.ResponseWriter,r *http.Request){
  rows,err:=s.db.QueryContext(r.Context(),`SELECT id,symbol,condition,threshold::float8,enabled,note,created_at::text,updated_at::text FROM portfolio_alerts WHERE workspace_id=$1 ORDER BY created_at DESC`,workspace)
  if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not load alerts"});return};defer rows.Close()
  out:=[]alertRule{};for rows.Next(){var a alertRule;if err:=rows.Scan(&a.ID,&a.Symbol,&a.Condition,&a.Threshold,&a.Enabled,&a.Note,&a.CreatedAt,&a.UpdatedAt);err!=nil{writeJSON(w,500,map[string]string{"error":"Could not read alerts"});return};out=append(out,a)}
- if err:=rows.Err();err!=nil{writeJSON(w,500,map[string]string{"error":"Could not read alerts"});return};writeJSON(w,200,map[string]any{"workspaceId":workspace,"items":out,"count":len(out),"evaluation":"rules are stored but not evaluated until Breeze V6 market data is connected"})
+ if err:=rows.Err();err!=nil{writeJSON(w,500,map[string]string{"error":"Could not read alerts"});return};writeJSON(w,200,map[string]any{"owner":"authenticated-user","items":out,"count":len(out),"evaluation":"rules are stored but not evaluated until Breeze V6 market data is connected"})
 }
 func (s *server) createAlert(w http.ResponseWriter,r *http.Request){
  workspace,ok:=s.requirePortfolio(w,r);if !ok{return};var in alertInput;if !decodeBody(w,r,&in){return}

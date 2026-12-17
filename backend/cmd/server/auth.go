@@ -51,7 +51,7 @@ func (s *server) register(w http.ResponseWriter,r *http.Request){
 func (s *server) login(w http.ResponseWriter,r *http.Request){
  if s.db==nil||len(s.cfg.jwtSecret)<32{writeJSON(w,503,map[string]string{"error":"Authentication is not configured"});return}
  var in authRequest;if !decodeBody(w,r,&in){return}
- email:=strings.ToLower(strings.TrimSpace(in.Email));var id int64;var stored string
+ email:=strings.ToLower(strings.TrimSpace(in.Email));if len(email)>254||!emailPattern.MatchString(email)||len(in.Password)==0||len(in.Password)>128{writeJSON(w,401,map[string]string{"error":"Invalid email or password"});return};var id int64;var stored string
  err:=s.db.QueryRowContext(r.Context(),`SELECT id,password_hash FROM users WHERE email=$1`,email).Scan(&id,&stored)
  valid:=err==nil&&verifyPassword(in.Password,stored)
  if !valid{writeJSON(w,401,map[string]string{"error":"Invalid email or password"});return}
