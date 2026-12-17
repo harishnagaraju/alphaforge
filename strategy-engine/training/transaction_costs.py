@@ -20,7 +20,7 @@ def _money(value: Decimal) -> Decimal:
 @dataclass(frozen=True)
 class EquityCostSchedule:
     brokerage_rate: Decimal
-    brokerage_cap_per_order: Decimal
+    brokerage_cap_per_order: Decimal | None
     exchange_rate: Decimal
     sebi_rate: Decimal
     stt_buy_rate: Decimal
@@ -39,8 +39,7 @@ class EquityCostSchedule:
         rate_fields = ("brokerage_rate", "exchange_rate", "sebi_rate",
                        "stt_buy_rate", "stt_sell_rate", "stamp_buy_rate",
                        "gst_rate")
-        amount_fields = ("brokerage_cap_per_order", "dp_charge_per_sell_order",
-                         "brokerage_min_per_order")
+        amount_fields = ("dp_charge_per_sell_order", "brokerage_min_per_order")
         for name in rate_fields + amount_fields + ("slippage_bps",):
             value = getattr(self, name)
             if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
@@ -49,10 +48,11 @@ class EquityCostSchedule:
             raise ValueError("percentage rates must be fractions between 0 and 1")
         if self.slippage_bps > 10000:
             raise ValueError("slippage_bps cannot exceed 10000")
-        if self.brokerage_cap_per_order <= 0:
-            raise ValueError("brokerage_cap_per_order must be positive")
-        if self.brokerage_min_per_order > self.brokerage_cap_per_order:
-            raise ValueError("brokerage minimum cannot exceed cap")
+        if self.brokerage_cap_per_order is not None:
+            if not isinstance(self.brokerage_cap_per_order, Decimal) or not self.brokerage_cap_per_order.is_finite() or self.brokerage_cap_per_order <= 0:
+                raise ValueError("brokerage_cap_per_order must be None or a positive Decimal")
+            if self.brokerage_min_per_order > self.brokerage_cap_per_order:
+                raise ValueError("brokerage minimum cannot exceed cap")
         if self.rounding != "COMPONENT_HALF_UP":
             raise ValueError("unsupported rounding policy")
 
@@ -116,8 +116,9 @@ class IndianEquityCostModel:
         s = self.schedule
         turnover = _money(D(quantity) * price)
         brokerage_raw = turnover * s.brokerage_rate
-        brokerage = min(max(brokerage_raw, s.brokerage_min_per_order),
-                        s.brokerage_cap_per_order)
+        brokerage = max(brokerage_raw, s.brokerage_min_per_order)
+        if s.brokerage_cap_per_order is not None:
+            brokerage = min(brokerage, s.brokerage_cap_per_order)
         brokerage = _money(brokerage)
         exchange = _money(turnover * s.exchange_rate)
         sebi = _money(turnover * s.sebi_rate)
