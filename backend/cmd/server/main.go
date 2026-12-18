@@ -15,11 +15,11 @@ import (
  "time"
 )
 
-type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode, breezeEncryptionKey, breezeAppKey, breezeSecretKey, whatsappToken, whatsappPhoneNumberID, whatsappTemplate, whatsappTemplateLanguage, whatsappGraphVersion string }
+type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode, breezeEncryptionKey, breezeAppKey, breezeSecretKey, whatsappToken, whatsappPhoneNumberID, whatsappTemplate, whatsappTemplateLanguage, whatsappGraphVersion, brevoAPIKey, emailFrom, emailFromName string }
 func loadConfig() config {
  addr:=os.Getenv("ADDR"); if addr=="" {addr=":8080"}
  model:=os.Getenv("OPENROUTER_MODEL"); if model=="" {model="google/gemini-2.5-flash"}
- return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE"),breezeEncryptionKey:os.Getenv("BREEZE_ENCRYPTION_KEY"),breezeAppKey:strings.TrimSpace(os.Getenv("BREEZE_APP_KEY")),breezeSecretKey:strings.TrimSpace(os.Getenv("BREEZE_SECRET_KEY")),whatsappToken:os.Getenv("WHATSAPP_ACCESS_TOKEN"),whatsappPhoneNumberID:os.Getenv("WHATSAPP_PHONE_NUMBER_ID"),whatsappTemplate:os.Getenv("WHATSAPP_OTP_TEMPLATE"),whatsappTemplateLanguage:os.Getenv("WHATSAPP_OTP_LANGUAGE"),whatsappGraphVersion:os.Getenv("WHATSAPP_GRAPH_VERSION")}
+ return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE"),breezeEncryptionKey:os.Getenv("BREEZE_ENCRYPTION_KEY"),breezeAppKey:strings.TrimSpace(os.Getenv("BREEZE_APP_KEY")),breezeSecretKey:strings.TrimSpace(os.Getenv("BREEZE_SECRET_KEY")),whatsappToken:os.Getenv("WHATSAPP_ACCESS_TOKEN"),whatsappPhoneNumberID:os.Getenv("WHATSAPP_PHONE_NUMBER_ID"),whatsappTemplate:os.Getenv("WHATSAPP_OTP_TEMPLATE"),whatsappTemplateLanguage:os.Getenv("WHATSAPP_OTP_LANGUAGE"),whatsappGraphVersion:os.Getenv("WHATSAPP_GRAPH_VERSION"),brevoAPIKey:os.Getenv("BREVO_API_KEY"),emailFrom:os.Getenv("EMAIL_FROM"),emailFromName:os.Getenv("EMAIL_FROM_NAME") }
 }
 type server struct { cfg config; httpClient *http.Client; db *sql.DB; scannerMu sync.Mutex; scanner *scannerStore; breezeLimiter *breezeLimiter }
 func(s *server)routes()http.Handler{
@@ -35,7 +35,7 @@ func(s *server)routes()http.Handler{
  mux.HandleFunc("GET /api/v1/scanner",s.scan)
  mux.HandleFunc("POST /api/v1/auth/register",s.register)
  mux.HandleFunc("POST /api/v1/auth/login",s.login)
- mux.HandleFunc("POST /api/v1/auth/phone/verification/request",s.requestRegistrationPhoneOTP)
+ mux.HandleFunc("POST /api/v1/auth/phone/verification/request",s.requestRegistrationPhoneOTP)\n mux.HandleFunc("POST /api/v1/auth/email/verification/request",s.requestRegistrationEmailOTP)\n mux.HandleFunc("POST /api/v1/auth/email/verification/verify",s.verifyRegistrationEmailOTP)\n mux.HandleFunc("POST /api/v1/auth/email/password-reset/otp/request",s.requestEmailPasswordResetOTP)\n mux.HandleFunc("POST /api/v1/auth/email/password-reset/otp/verify",s.verifyEmailPasswordResetOTP)
  mux.Handle("POST /api/v1/auth/phone/link/request",s.authRequired(http.HandlerFunc(s.requestPhoneLinkOTP)))
  mux.Handle("POST /api/v1/auth/phone/link/verify",s.authRequired(http.HandlerFunc(s.verifyPhoneLinkOTP)))
  mux.HandleFunc("POST /api/v1/auth/password-reset/otp/request",s.requestPasswordResetOTP)
