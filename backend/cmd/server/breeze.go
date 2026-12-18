@@ -63,25 +63,11 @@ func(s *server)exchangeBreezeSession(ctx context.Context,appKey,apiSession strin
 }
 func(s *server)breezeStatus(w http.ResponseWriter,r *http.Request){uid,_:=userIDFromRequest(r);var expires time.Time;err:=s.db.QueryRowContext(r.Context(),`SELECT expires_at FROM breeze_sessions WHERE user_id=$1`,uid).Scan(&expires);if err==sql.ErrNoRows{writeJSON(w,200,map[string]any{"connected":false,"provider":"ICICI Direct Breeze"});return};if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not read broker status"});return};writeJSON(w,200,map[string]any{"connected":time.Now().Before(expires),"expiresAt":expires.Format(time.RFC3339),"provider":"ICICI Direct Breeze"})}
 func(s *server)disconnectBreeze(w http.ResponseWriter,r *http.Request){uid,_:=userIDFromRequest(r);_,err:=s.db.ExecContext(r.Context(),`DELETE FROM breeze_sessions WHERE user_id=$1`,uid);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not disconnect Breeze"});return};writeJSON(w,200,map[string]bool{"disconnected":true})}
-// ICICI's official SDK treats CustomerDetails.session_token as a base64
-// encoded "user_id:session_key" value and sends that canonical value in
-// X-SessionToken. Validate and re-encode it instead of trusting arbitrary text.
-func breezeSessionHeaderToken(sessionToken string) (string, error) {
- decoded, err := base64.StdEncoding.DecodeString(sessionToken)
- if err != nil { return "", errors.New("Breeze session token has invalid encoding; reconnect ICICI") }
- parts := strings.SplitN(string(decoded), ":", 2)
- if len(parts) != 2 || parts[0] == "" || parts[1] == "" {
-  return "", errors.New("Breeze session token has invalid structure; reconnect ICICI")
- }
- return base64.StdEncoding.EncodeToString([]byte(parts[0] + ":" + parts[1])), nil
-}
-
 func(s *server)breezeRequest(ctx context.Context,c breezeCredentials,method,path string,payload []byte)([]byte,error){
  if s.breezeLimiter==nil{s.breezeLimiter=&breezeLimiter{}};if !s.breezeLimiter.allow(){return nil,errors.New("Breeze rate guard: retry shortly")}
- sessionHeader,err:=breezeSessionHeaderToken(c.SessionToken);if err!=nil{return nil,err}
  timestamp:=time.Now().UTC().Format("2006-01-02T15:04:05.000Z");sum:=sha256.Sum256([]byte(timestamp+string(payload)+c.SecretKey))
  req,err:=http.NewRequestWithContext(ctx,method,breezeBaseURL+path,bytes.NewReader(payload));if err!=nil{return nil,err}
- req.Header.Set("Content-Type","application/json");req.Header.Set("X-Checksum","token "+fmt.Sprintf("%x",sum));req.Header.Set("X-Timestamp",timestamp);req.Header.Set("X-AppKey",c.AppKey);req.Header.Set("X-SessionToken",sessionHeader)
+ req.Header.Set("Content-Type","application/json");req.Header.Set("X-Checksum","token "+fmt.Sprintf("%x",sum));req.Header.Set("X-Timestamp",timestamp);req.Header.Set("X-AppKey",c.AppKey);req.Header.Set("X-SessionToken",c.SessionToken)
  req.Header.Set("User-Agent","Mozilla/5.0 (Macintosh; Intel Mac OS X 10_5_8) AppleWebKit/534.50.2 (KHTML, like Gecko) Version/5.0.6 Safari/533.22.3")
  resp,err:=s.httpClient.Do(req);if err!=nil{return nil,err};defer resp.Body.Close();data,err:=io.ReadAll(io.LimitReader(resp.Body,2<<20));if err!=nil{return nil,err};if resp.StatusCode<200||resp.StatusCode>=300 {
   // Surface only ICICI's structured error field; never log or return request headers,
