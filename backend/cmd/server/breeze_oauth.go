@@ -2,7 +2,8 @@ package main
 
 import (
  "crypto/rand"
- "crypto/sha256"\n "context"
+ "crypto/sha256"
+ "context"
  "encoding/base64"
  "encoding/hex"
  "fmt"
