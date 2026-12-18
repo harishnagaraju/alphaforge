@@ -47,3 +47,15 @@ func TestBreezeCallbackAcceptsPOSTFormBeforeNonceValidation(t *testing.T) {
  if rec.Code!=401 { t.Fatalf("expected nonce validation after parsing form, status=%d body=%s",rec.Code,rec.Body.String()) }
  if strings.Contains(rec.Body.String(),"post-session-value") { t.Fatal("callback leaked posted API_Session") }
 }
+
+func TestBreezeSessionHeaderTokenMatchesOfficialEncoding(t *testing.T) {
+ original := base64.StdEncoding.EncodeToString([]byte("123456789:user-session-token"))
+ got, err := breezeSessionHeaderToken(original)
+ if err != nil { t.Fatal(err) }
+ if got != original { t.Fatalf("header token mismatch: got %q want canonical original", got) }
+}
+func TestBreezeSessionHeaderTokenRejectsInvalidValue(t *testing.T) {
+ for _, value := range []string{"not-base64", base64.StdEncoding.EncodeToString([]byte("missing-separator")), base64.StdEncoding.EncodeToString([]byte(":token")), base64.StdEncoding.EncodeToString([]byte("user:"))} {
+  if _, err := breezeSessionHeaderToken(value); err == nil { t.Fatalf("accepted invalid token %q", value) }
+ }
+}
