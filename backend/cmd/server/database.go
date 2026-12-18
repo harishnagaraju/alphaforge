@@ -118,7 +118,14 @@ CREATE TABLE IF NOT EXISTS password_reset_otps (
 CREATE INDEX IF NOT EXISTS idx_password_reset_otp_expiry ON password_reset_otps(expires_at);
 DROP TABLE IF EXISTS password_reset_tokens;
 INSERT INTO schema_migrations(version) VALUES (6) ON CONFLICT (version) DO NOTHING;
-INSERT INTO schema_migrations(version) VALUES (7) ON CONFLICT (version) DO NOTHING;\nCREATE TABLE IF NOT EXISTS breeze_login_attempts (\n nonce_hash TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n app_key_enc BYTEA NOT NULL, secret_key_enc BYTEA NOT NULL, expires_at TIMESTAMPTZ NOT NULL\n);\nCREATE INDEX IF NOT EXISTS idx_breeze_login_attempt_expiry ON breeze_login_attempts(expires_at);\nDELETE FROM breeze_login_attempts WHERE expires_at < NOW();\nINSERT INTO schema_migrations(version) VALUES (8) ON CONFLICT (version) DO NOTHING;
+INSERT INTO schema_migrations(version) VALUES (7) ON CONFLICT (version) DO NOTHING;
+CREATE TABLE IF NOT EXISTS breeze_login_attempts (
+ nonce_hash TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+ app_key_enc BYTEA NOT NULL, secret_key_enc BYTEA NOT NULL, expires_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_breeze_login_attempt_expiry ON breeze_login_attempts(expires_at);
+DELETE FROM breeze_login_attempts WHERE expires_at < NOW();
+INSERT INTO schema_migrations(version) VALUES (8) ON CONFLICT (version) DO NOTHING;
 /* legacy email reset table removed */
 /* Email-based reset tokens are no longer used. */
 `
