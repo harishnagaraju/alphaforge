@@ -21,20 +21,18 @@ const breezeFrontendOrigin = "https://alphaforge.skillsifter.in"
 
 func (s *server) breezeLoginURL(w http.ResponseWriter, r *http.Request) {
  if s.db == nil { writeJSON(w,503,map[string]string{"error":"Breeze requires PostgreSQL"}); return }
+ if s.cfg.breezeAppKey==""||s.cfg.breezeSecretKey=="" { writeJSON(w,503,map[string]string{"error":"ICICI Breeze credentials are not configured on the server. Set BREEZE_APP_KEY and BREEZE_SECRET_KEY in the private server .env file."}); return }
  key,err:=s.encryptionKey(); if err!=nil { writeJSON(w,503,map[string]string{"error":err.Error()}); return }
- var in struct { AppKey string `json:"appKey"`; SecretKey string `json:"secretKey"` }
- if !decodeBody(w,r,&in) { return }
- in.AppKey=strings.TrimSpace(in.AppKey); in.SecretKey=strings.TrimSpace(in.SecretKey)
- if in.AppKey==""||in.SecretKey==""||len(in.AppKey)>200||len(in.SecretKey)>300 { writeJSON(w,400,map[string]string{"error":"ICICI App Key and Secret Key are required"}); return }
+ if len(s.cfg.breezeAppKey)>200||len(s.cfg.breezeSecretKey)>300 { writeJSON(w,503,map[string]string{"error":"ICICI Breeze server credentials have invalid lengths"}); return }
  raw:=make([]byte,32); if _,err:=rand.Read(raw); err!=nil { writeJSON(w,500,map[string]string{"error":"Could not start secure ICICI login"}); return }
  nonce:=base64.RawURLEncoding.EncodeToString(raw); digest:=sha256.Sum256([]byte(nonce))
- appEnc,err:=encryptSecret(key,in.AppKey); if err!=nil { writeJSON(w,500,map[string]string{"error":"Could not protect ICICI credentials"}); return }
- secretEnc,err:=encryptSecret(key,in.SecretKey); if err!=nil { writeJSON(w,500,map[string]string{"error":"Could not protect ICICI credentials"}); return }
+ appEnc,err:=encryptSecret(key,s.cfg.breezeAppKey); if err!=nil { writeJSON(w,500,map[string]string{"error":"Could not protect ICICI credentials"}); return }
+ secretEnc,err:=encryptSecret(key,s.cfg.breezeSecretKey); if err!=nil { writeJSON(w,500,map[string]string{"error":"Could not protect ICICI credentials"}); return }
  uid,ok:=userIDFromRequest(r); if !ok { writeJSON(w,401,map[string]string{"error":"Sign in to AlphaForge first"}); return }
  _,err=s.db.ExecContext(r.Context(),`INSERT INTO breeze_login_attempts(nonce_hash,user_id,app_key_enc,secret_key_enc,expires_at) VALUES($1,$2,$3,$4,NOW()+INTERVAL '10 minutes') ON CONFLICT(nonce_hash) DO NOTHING`,hex.EncodeToString(digest[:]),uid,appEnc,secretEnc)
  if err!=nil { writeJSON(w,500,map[string]string{"error":"Could not create secure ICICI login attempt"}); return }
  http.SetCookie(w,&http.Cookie{Name:breezeLoginCookie,Value:nonce,Path:breezeCallbackPath,MaxAge:600,HttpOnly:true,Secure:true,SameSite:http.SameSiteNoneMode})
- loginURL:="https://api.icicidirect.com/apiuser/login?api_key="+url.QueryEscape(in.AppKey)
+ loginURL:="https://api.icicidirect.com/apiuser/login?api_key="+url.QueryEscape(s.cfg.breezeAppKey)
  writeJSON(w,200,map[string]string{"loginUrl":loginURL,"redirectUrl":"https://api.alphaforge.skillsifter.in"+breezeCallbackPath,"nextStep":"Complete ICICI login. AlphaForge will securely receive the redirect and connect automatically."})
 }
 
