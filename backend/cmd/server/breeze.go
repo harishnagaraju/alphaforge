@@ -68,7 +68,20 @@ func(s *server)breezeRequest(ctx context.Context,c breezeCredentials,method,path
  timestamp:=time.Now().UTC().Format("2006-01-02T15:04:05.000Z");sum:=sha256.Sum256([]byte(timestamp+string(payload)+c.SecretKey))
  req,err:=http.NewRequestWithContext(ctx,method,breezeBaseURL+path,bytes.NewReader(payload));if err!=nil{return nil,err}
  req.Header.Set("Content-Type","application/json");req.Header.Set("X-Checksum","token "+fmt.Sprintf("%x",sum));req.Header.Set("X-Timestamp",timestamp);req.Header.Set("X-AppKey",c.AppKey);req.Header.Set("X-SessionToken",c.SessionToken)
- resp,err:=s.httpClient.Do(req);if err!=nil{return nil,err};defer resp.Body.Close();data,err:=io.ReadAll(io.LimitReader(resp.Body,2<<20));if err!=nil{return nil,err};if resp.StatusCode<200||resp.StatusCode>=300{return nil,fmt.Errorf("Breeze HTTP %d",resp.StatusCode)}
+ resp,err:=s.httpClient.Do(req);if err!=nil{return nil,err};defer resp.Body.Close();data,err:=io.ReadAll(io.LimitReader(resp.Body,2<<20));if err!=nil{return nil,err};if resp.StatusCode<200||resp.StatusCode>=300 {
+  // Surface only ICICI's structured error field; never log or return request headers,
+  // checksums, AppKey, SecretKey, or session tokens.
+  var providerError struct { Error any `json:"Error"` }
+  detail := ""
+  if json.Unmarshal(data, &providerError) == nil && providerError.Error != nil {
+   if b, marshalErr := json.Marshal(providerError.Error); marshalErr == nil {
+    detail = string(b)
+    if len(detail) > 300 { detail = detail[:300] }
+   }
+  }
+  if detail != "" { return nil, fmt.Errorf("Breeze HTTP %d: ICICI error %s", resp.StatusCode, detail) }
+  return nil, fmt.Errorf("Breeze HTTP %d: ICICI returned no structured error detail", resp.StatusCode)
+}
  var envelope struct{Error any `json:"Error"`};if json.Unmarshal(data,&envelope)==nil&&envelope.Error!=nil{return nil,errors.New("Breeze returned an API error")};return data,nil
 }
 type breezeQuote struct{LTP float64 `json:"ltp"`;LastTradeTime string `json:"ltt"`;Open float64 `json:"open"`;High float64 `json:"high"`;Low float64 `json:"low"`;PreviousClose float64 `json:"previous_close"`;PercentChange float64 `json:"ltp_percent_change"`;Volume string `json:"total_quantity_traded"`}
