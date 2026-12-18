@@ -68,7 +68,6 @@ func(s *server)breezeRequest(ctx context.Context,c breezeCredentials,method,path
  timestamp:=time.Now().UTC().Format("2006-01-02T15:04:05.000Z");sum:=sha256.Sum256([]byte(timestamp+string(payload)+c.SecretKey))
  req,err:=http.NewRequestWithContext(ctx,method,breezeBaseURL+path,bytes.NewReader(payload));if err!=nil{return nil,err}
  req.Header.Set("Content-Type","application/json");req.Header.Set("X-Checksum","token "+fmt.Sprintf("%x",sum));req.Header.Set("X-Timestamp",timestamp);req.Header.Set("X-AppKey",c.AppKey);req.Header.Set("X-SessionToken",c.SessionToken)
- req.Header.Set("User-Agent","Mozilla/5.0 (Macintosh; Intel Mac OS X 10_5_8) AppleWebKit/534.50.2 (KHTML, like Gecko) Version/5.0.6 Safari/533.22.3")
  resp,err:=s.httpClient.Do(req);if err!=nil{return nil,err};defer resp.Body.Close();data,err:=io.ReadAll(io.LimitReader(resp.Body,2<<20));if err!=nil{return nil,err};if resp.StatusCode<200||resp.StatusCode>=300 {
   // Surface only ICICI's structured error field; never log or return request headers,
   // checksums, AppKey, SecretKey, or session tokens.
@@ -91,7 +90,14 @@ func(s *server)breezeQuoteForUser(ctx context.Context,uid int64,symbol string)(b
  // ICICI's official SDK specifies empty expiry_date, right and strike_price for NSE cash quotes.
  payload,err:=json.Marshal(struct{StockCode string `json:"stock_code"`;ExchangeCode string `json:"exchange_code"`;ExpiryDate string `json:"expiry_date"`;ProductType string `json:"product_type"`;Right string `json:"right"`;StrikePrice string `json:"strike_price"`}{symbol,"NSE","","cash","",""});if err!=nil{return breezeQuote{},err}
  data,err:=s.breezeRequest(ctx,c,http.MethodGet,"/quotes",payload);if err!=nil{return breezeQuote{},err}
- var env struct{Success []breezeQuote `json:"Success"`};if err=json.Unmarshal(data,&env);err!=nil{return breezeQuote{},err};if len(env.Success)==0||env.Success[0].LTP<=0{return breezeQuote{},errors.New("Breeze returned no valid quote")};return env.Success[0],nil
+ q,err:=parseBreezeQuote(data);if err!=nil{return breezeQuote{},err};return q,nil
+}
+func parseBreezeQuote(data []byte)(breezeQuote,error){
+ var env struct{Success []breezeQuote `json:"Success"`;Status int `json:"Status"`;Error any `json:"Error"`}
+ if err:=json.Unmarshal(data,&env);err!=nil{return breezeQuote{},fmt.Errorf("invalid Breeze quote response: %w",err)}
+ if env.Status!=200||env.Error!=nil{return breezeQuote{},fmt.Errorf("ICICI quote API rejected request (status %d)",env.Status)}
+ if len(env.Success)==0||env.Success[0].LTP<=0{return breezeQuote{},errors.New("Breeze returned no valid quote")}
+ return env.Success[0],nil
 }
 func(s *server)getBreezeQuote(w http.ResponseWriter,r *http.Request){uid,_:=userIDFromRequest(r);var in struct{Symbol string `json:"symbol"`;Exchange string `json:"exchange"`};if !decodeBody(w,r,&in){return};symbol,err:=normalizeSymbol(in.Symbol);if err!=nil{writeJSON(w,400,map[string]string{"error":err.Error()});return};exchange:=strings.ToUpper(strings.TrimSpace(in.Exchange));if exchange!=""&&exchange!="NSE"{writeJSON(w,400,map[string]string{"error":"Breeze quote adapter currently supports NSE cash only"});return};q,err:=s.breezeQuoteForUser(r.Context(),uid,symbol);if err!=nil{writeJSON(w,502,map[string]string{"error":"Breeze quote unavailable: "+err.Error()});return};writeJSON(w,200,map[string]any{"provider":"ICICI Direct Breeze","symbol":symbol,"exchange":"NSE","ltp":q.LTP,"lastTradeTime":q.LastTradeTime,"open":q.Open,"high":q.High,"low":q.Low,"previousClose":q.PreviousClose,"changePercent":q.PercentChange,"volume":q.Volume,"receivedAt":time.Now().UTC().Format(time.RFC3339)})}
 type paperOrderInput struct{Symbol string `json:"symbol"`;Side string `json:"side"`;Quantity float64 `json:"quantity"`;LimitPrice float64 `json:"limitPrice"`}
