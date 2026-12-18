@@ -87,7 +87,7 @@ func(s *server)breezeRequest(ctx context.Context,c breezeCredentials,method,path
 type breezeQuote struct{LTP float64 `json:"ltp"`;LastTradeTime string `json:"ltt"`;Open float64 `json:"open"`;High float64 `json:"high"`;Low float64 `json:"low"`;PreviousClose float64 `json:"previous_close"`;PercentChange float64 `json:"ltp_percent_change"`;Volume string `json:"total_quantity_traded"`}
 func(s *server)breezeQuoteForUser(ctx context.Context,uid int64,symbol string)(breezeQuote,error){
  c,_,err:=s.currentBreezeCredentials(ctx,uid);if err!=nil{return breezeQuote{},err}
- payload,err:=json.Marshal(map[string]string{"stock_code":symbol,"exchange_code":"NSE","expiry_date":"","product_type":"cash","right":"","strike_price":""});if err!=nil{return breezeQuote{},err}
+ payload,err:=json.Marshal(map[string]string{"stock_code":symbol,"exchange_code":"NSE","expiry_date":"","product_type":"cash","right":"others","strike_price":"0"});if err!=nil{return breezeQuote{},err}
  data,err:=s.breezeRequest(ctx,c,http.MethodGet,"/quotes",payload);if err!=nil{return breezeQuote{},err}
  var env struct{Success []breezeQuote `json:"Success"`};if err=json.Unmarshal(data,&env);err!=nil{return breezeQuote{},err};if len(env.Success)==0||env.Success[0].LTP<=0{return breezeQuote{},errors.New("Breeze returned no valid quote")};return env.Success[0],nil
 }
