@@ -15,11 +15,11 @@ import (
  "time"
 )
 
-type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode, breezeEncryptionKey, whatsappToken, whatsappPhoneNumberID, whatsappTemplate, whatsappTemplateLanguage, whatsappGraphVersion string }
+type config struct { addr, frontendOrigin, openRouterKey, openRouterModel, databaseURL, jwtSecret, registrationInviteCode, breezeEncryptionKey, breezeAppKey, breezeSecretKey, whatsappToken, whatsappPhoneNumberID, whatsappTemplate, whatsappTemplateLanguage, whatsappGraphVersion string }
 func loadConfig() config {
  addr:=os.Getenv("ADDR"); if addr=="" {addr=":8080"}
  model:=os.Getenv("OPENROUTER_MODEL"); if model=="" {model="google/gemini-2.5-flash"}
- return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE"),breezeEncryptionKey:os.Getenv("BREEZE_ENCRYPTION_KEY"),whatsappToken:os.Getenv("WHATSAPP_ACCESS_TOKEN"),whatsappPhoneNumberID:os.Getenv("WHATSAPP_PHONE_NUMBER_ID"),whatsappTemplate:os.Getenv("WHATSAPP_OTP_TEMPLATE"),whatsappTemplateLanguage:os.Getenv("WHATSAPP_OTP_LANGUAGE"),whatsappGraphVersion:os.Getenv("WHATSAPP_GRAPH_VERSION")}
+ return config{addr:addr,frontendOrigin:os.Getenv("FRONTEND_ORIGIN"),openRouterKey:os.Getenv("OPENROUTER_API_KEY"),openRouterModel:model,databaseURL:os.Getenv("DATABASE_URL"),jwtSecret:os.Getenv("JWT_SECRET"),registrationInviteCode:os.Getenv("REGISTRATION_INVITE_CODE"),breezeEncryptionKey:os.Getenv("BREEZE_ENCRYPTION_KEY"),breezeAppKey:strings.TrimSpace(os.Getenv("BREEZE_APP_KEY")),breezeSecretKey:strings.TrimSpace(os.Getenv("BREEZE_SECRET_KEY")),whatsappToken:os.Getenv("WHATSAPP_ACCESS_TOKEN"),whatsappPhoneNumberID:os.Getenv("WHATSAPP_PHONE_NUMBER_ID"),whatsappTemplate:os.Getenv("WHATSAPP_OTP_TEMPLATE"),whatsappTemplateLanguage:os.Getenv("WHATSAPP_OTP_LANGUAGE"),whatsappGraphVersion:os.Getenv("WHATSAPP_GRAPH_VERSION")}
 }
 type server struct { cfg config; httpClient *http.Client; db *sql.DB; scannerMu sync.Mutex; scanner *scannerStore; breezeLimiter *breezeLimiter }
 func(s *server)routes()http.Handler{
@@ -66,7 +66,7 @@ func(s *server)cors(next http.Handler)http.Handler{return http.HandlerFunc(func(
 })}
 func writeJSON(w http.ResponseWriter,status int,value any){w.Header().Set("Content-Type","application/json; charset=utf-8");w.WriteHeader(status);_ = json.NewEncoder(w).Encode(value)}
 func(s *server)health(w http.ResponseWriter,_ *http.Request){writeJSON(w,200,map[string]any{"ok":true,"service":"alphaforge-api","database":s.db!=nil})}
-func brokerModuleStatus(s *server)string{if s.db==nil{return "requires_postgresql"};if s.cfg.breezeEncryptionKey==""{return "requires_breeze_encryption_key"};return "available"}
+func brokerModuleStatus(s *server)string{if s.db==nil{return "requires_postgresql"};if s.cfg.breezeEncryptionKey==""{return "requires_breeze_encryption_key"};if s.cfg.breezeAppKey==""||s.cfg.breezeSecretKey==""{return "requires_breeze_app_credentials"};return "available"}
 func(s *server)status(w http.ResponseWriter,_ *http.Request){
  storage:="memory";if s.db!=nil{storage="postgresql"}
  writeJSON(w,200,map[string]any{"service":"AlphaForge","apiVersion":"v1","aiConfigured":s.cfg.openRouterKey!="","storage":storage,"modules":map[string]string{"research":"available","news":"available","historicalScanner":"available","portfolio":portfolioModuleStatus(s.db),"authentication":authModuleStatus(s), "paperTrading":"available","brokerIntegration":brokerModuleStatus(s),"liveNSE":"deferred"}})
