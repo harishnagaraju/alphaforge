@@ -48,3 +48,20 @@ func TestBreezeCallbackAcceptsPOSTFormBeforeNonceValidation(t *testing.T) {
  if strings.Contains(rec.Body.String(),"post-session-value") { t.Fatal("callback leaked posted API_Session") }
 }
 
+
+func TestParseBreezeQuoteAcceptsDocumentedEnvelope(t *testing.T) {
+ raw := []byte(`{"Success":[{"ltp":123.45,"ltt":"18-Dec-2026 10:15:00","open":120,"high":125,"low":119,"previous_close":121,"ltp_percent_change":2.02,"total_quantity_traded":"123456"}],"Status":200,"Error":null}`)
+ q, err := parseBreezeQuote(raw)
+ if err != nil { t.Fatal(err) }
+ if q.LTP != 123.45 || q.Open != 120 || q.PreviousClose != 121 || q.Volume != "123456" {
+  t.Fatalf("unexpected parsed quote: %+v", q)
+ }
+}
+func TestParseBreezeQuoteRejectsProviderError(t *testing.T) {
+ raw := []byte(`{"Success":[],"Status":401,"Error":"Unauthorized User"}`)
+ if _, err := parseBreezeQuote(raw); err == nil { t.Fatal("provider error was accepted") }
+}
+func TestParseBreezeQuoteRejectsEmptySuccess(t *testing.T) {
+ raw := []byte(`{"Success":[],"Status":200,"Error":null}`)
+ if _, err := parseBreezeQuote(raw); err == nil { t.Fatal("empty quote was accepted") }
+}
