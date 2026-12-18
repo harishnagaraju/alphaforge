@@ -35,6 +35,8 @@ services:
       WHATSAPP_OTP_TEMPLATE: ${WHATSAPP_OTP_TEMPLATE:-alphaforge_otp}
       WHATSAPP_OTP_LANGUAGE: ${WHATSAPP_OTP_LANGUAGE:-en_US}
       WHATSAPP_GRAPH_VERSION: ${WHATSAPP_GRAPH_VERSION:-v27.0}
+    ports:
+      - "127.0.0.1:8089:8080"
     depends_on:
       db:
         condition: service_healthy
