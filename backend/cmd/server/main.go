@@ -42,7 +42,6 @@ func(s *server)routes()http.Handler{
  mux.HandleFunc("POST /api/v1/auth/password-reset/otp/verify",s.verifyPasswordResetOTP)
  mux.Handle("GET /api/v1/auth/me",s.authRequired(http.HandlerFunc(s.me)))
  mux.Handle("POST /api/v1/broker/breeze/login-url",s.authRequired(http.HandlerFunc(s.breezeLoginURL)))
- mux.Handle("POST /api/v1/broker/breeze/session",s.authRequired(http.HandlerFunc(s.connectBreeze)))
  mux.Handle("GET /api/v1/broker/breeze/status",s.authRequired(http.HandlerFunc(s.breezeStatus)))
  mux.Handle("DELETE /api/v1/broker/breeze/session",s.authRequired(http.HandlerFunc(s.disconnectBreeze)))
  mux.Handle("POST /api/v1/broker/breeze/quote",s.authRequired(http.HandlerFunc(s.getBreezeQuote)))
