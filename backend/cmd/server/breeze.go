@@ -38,7 +38,7 @@ func(s *server)currentBreezeCredentials(ctx context.Context,uid int64)(breezeCre
  return breezeCredentials{app,secret,token},expires,nil
 }
 func userIDFromRequest(r *http.Request)(int64,bool){claims,ok:=r.Context().Value(authContextKey{}).(tokenClaims);return claims.UserID,ok&&claims.UserID>0}
-func(s *server)breezeLoginURL(w http.ResponseWriter,r *http.Request){var in struct{AppKey string `json:"appKey"`};if !decodeBody(w,r,&in){return};in.AppKey=strings.TrimSpace(in.AppKey);if in.AppKey==""||len(in.AppKey)>200{writeJSON(w,400,map[string]string{"error":"Valid Breeze App Key required"});return};writeJSON(w,200,map[string]string{"loginUrl":"https://api.icicidirect.com/apiuser/login?api_key="+urlQueryEscape(in.AppKey),"nextStep":"Complete ICICI login and OTP, then submit the returned API_Session to the authenticated session endpoint."})}
+func(s *server)breezeLoginURLLegacy(w http.ResponseWriter,r *http.Request){var in struct{AppKey string `json:"appKey"`};if !decodeBody(w,r,&in){return};in.AppKey=strings.TrimSpace(in.AppKey);if in.AppKey==""||len(in.AppKey)>200{writeJSON(w,400,map[string]string{"error":"Valid Breeze App Key required"});return};writeJSON(w,200,map[string]string{"loginUrl":"https://api.icicidirect.com/apiuser/login?api_key="+urlQueryEscape(in.AppKey),"nextStep":"Complete ICICI login and OTP, then submit the returned API_Session to the authenticated session endpoint."})}
 func urlQueryEscape(v string)string{return url.QueryEscape(v)}
 func(s *server)connectBreeze(w http.ResponseWriter,r *http.Request){
  if s.cfg.breezeEncryptionKey==""{writeJSON(w,503,map[string]string{"error":"Breeze credential encryption is not configured"});return}
@@ -90,7 +90,7 @@ func(s *server)simulatePaperOrder(w http.ResponseWriter,r *http.Request){uid,_:=
  res,err:=s.db.ExecContext(r.Context(),`UPDATE paper_orders SET status='FILLED',fill_price=$1,filled_at=NOW(),quote_ltp=$2 WHERE id=$3 AND user_id=$4 AND status='OPEN'`,limit,q.LTP,id,uid);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not record paper fill"});return};n,_:=res.RowsAffected();if n==0{writeJSON(w,409,map[string]string{"error":"Paper order changed; refresh and retry"});return};writeJSON(w,200,map[string]any{"filled":true,"status":"FILLED","fillPrice":limit,"quoteLTP":q.LTP,"quoteTime":q.LastTradeTime,"quantity":qty,"side":side,"symbol":symbol,"mode":"paper_only"})}
 func(s *server)cancelPaperOrder(w http.ResponseWriter,r *http.Request){uid,_:=userIDFromRequest(r);id,err:=strconv.ParseInt(r.PathValue("id"),10,64);if err!=nil||id<=0{writeJSON(w,400,map[string]string{"error":"Invalid paper order ID"});return};res,err:=s.db.ExecContext(r.Context(),`UPDATE paper_orders SET status='CANCELLED' WHERE id=$1 AND user_id=$2 AND status='OPEN'`,id,uid);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not cancel paper order"});return};n,_:=res.RowsAffected();if n==0{writeJSON(w,404,map[string]string{"error":"Open paper order not found"});return};writeJSON(w,200,map[string]bool{"cancelled":true})}
 
-func(s *server)breezeCallbackPage(w http.ResponseWriter,r *http.Request){
+func(s *server)breezeCallbackPageLegacy(w http.ResponseWriter,r *http.Request){
  w.Header().Set("Cache-Control","no-store, no-cache, must-revalidate")
  w.Header().Set("Pragma","no-cache")
  w.Header().Set("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'")
