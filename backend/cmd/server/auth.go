@@ -17,7 +17,7 @@ import (
 )
 
 type tokenClaims struct { UserID int64 `json:"sub"`; Expires int64 `json:"exp"`; Issued int64 `json:"iat"` }
-type authRequest struct { Email string `json:"email"`; Password string `json:"password"`; Phone string `json:"phone"`; PhoneOTP string `json:"phoneOtp"` }
+type authRequest struct { Email string `json:"email"`; Password string `json:"password"`; Phone string `json:"phone"`; PhoneOTP string `json:"phoneOtp"`; EmailOTP string `json:"emailOtp"` }
 var emailPattern=regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 const passwordIterations=310000
 
@@ -41,19 +41,21 @@ func (s *server) register(w http.ResponseWriter,r *http.Request){
  var in authRequest;if !decodeBody(w,r,&in){return}
  email:=strings.ToLower(strings.TrimSpace(in.Email))
  phone:=normalizePhone(in.Phone)
- if len(email)>254||!emailPattern.MatchString(email)||!validPhone(phone)||len(in.Password)<12||len(in.Password)>128{writeJSON(w,400,map[string]string{"error":"Provide a valid email, mobile number in international format (+91...), and a password of 12-128 characters"});return}
+ if len(email)>254||!emailPattern.MatchString(email)||len(in.Password)<12||len(in.Password)>128||((in.EmailOTP=="")&&(!validPhone(phone)||len(in.PhoneOTP)!=6))||((in.EmailOTP!="")&&(len(in.EmailOTP)!=6)){writeJSON(w,400,map[string]string{"error":"Provide a valid email, a verified email OTP or WhatsApp phone OTP, and a password of 12-128 characters"});return}
  hash,err:=hashPassword(in.Password);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not secure password"});return}
  tx,txErr:=s.db.BeginTx(r.Context(),nil);if txErr!=nil{writeJSON(w,500,map[string]string{"error":"Could not create account"});return};defer tx.Rollback()
  var otpHash []byte;var attempts int
- txErr=tx.QueryRowContext(r.Context(),`SELECT otp_hash,attempts FROM phone_verification_otps WHERE phone_e164=$1 AND expires_at>NOW() FOR UPDATE`,phone).Scan(&otpHash,&attempts)
- if txErr!=nil||attempts>=3||len(in.PhoneOTP)!=6||!hmac.Equal(otpHash,phoneOTPDigest(phone,in.PhoneOTP,s.cfg.jwtSecret)){
-  if txErr==nil&&attempts<3{_,_=tx.ExecContext(r.Context(),`UPDATE phone_verification_otps SET attempts=attempts+1 WHERE phone_e164=$1`,phone);_=tx.Commit()}
-  writeJSON(w,400,map[string]string{"error":"Mobile verification code is invalid or expired"});return
+ if in.EmailOTP!="" {
+  txErr=tx.QueryRowContext(r.Context(),`SELECT otp_hash,attempts FROM email_verification_otps WHERE email=$1 AND expires_at>NOW() FOR UPDATE`,email).Scan(&otpHash,&attempts)
+  if txErr!=nil||attempts>=3||!hmac.Equal(otpHash,emailOTPDigest(email,in.EmailOTP,s.cfg.jwtSecret)){if txErr==nil&&attempts<3{_,_=tx.ExecContext(r.Context(),`UPDATE email_verification_otps SET attempts=attempts+1 WHERE email=$1`,email);_=tx.Commit()};writeJSON(w,400,map[string]string{"error":"Email verification code is invalid or expired"});return}
+ } else {
+  txErr=tx.QueryRowContext(r.Context(),`SELECT otp_hash,attempts FROM phone_verification_otps WHERE phone_e164=$1 AND expires_at>NOW() FOR UPDATE`,phone).Scan(&otpHash,&attempts)
+  if txErr!=nil||attempts>=3||!hmac.Equal(otpHash,phoneOTPDigest(phone,in.PhoneOTP,s.cfg.jwtSecret)){if txErr==nil&&attempts<3{_,_=tx.ExecContext(r.Context(),`UPDATE phone_verification_otps SET attempts=attempts+1 WHERE phone_e164=$1`,phone);_=tx.Commit()};writeJSON(w,400,map[string]string{"error":"Mobile verification code is invalid or expired"});return}
  }
  var id int64
  txErr=tx.QueryRowContext(r.Context(),`INSERT INTO users(email,password_hash,phone_e164) VALUES($1,$2,$3) RETURNING id`,email,hash,phone).Scan(&id)
  if txErr!=nil{writeJSON(w,409,map[string]string{"error":"Account could not be created; email or mobile number may already be registered"});return}
- if _,txErr=tx.ExecContext(r.Context(),`DELETE FROM phone_verification_otps WHERE phone_e164=$1`,phone);txErr!=nil{writeJSON(w,500,map[string]string{"error":"Could not complete mobile verification"});return}
+ if in.EmailOTP!="" { _,txErr=tx.ExecContext(r.Context(),`DELETE FROM email_verification_otps WHERE email=$1`,email) } else { _,txErr=tx.ExecContext(r.Context(),`DELETE FROM phone_verification_otps WHERE phone_e164=$1`,phone) }; if txErr!=nil{writeJSON(w,500,map[string]string{"error":"Could not complete verification"});return}
  if txErr=tx.Commit();txErr!=nil{writeJSON(w,500,map[string]string{"error":"Could not create account"});return}
  token,expires,err:=issueToken(id,s.cfg.jwtSecret);if err!=nil{writeJSON(w,500,map[string]string{"error":"Could not create session"});return}
  writeJSON(w,201,map[string]any{"token":token,"tokenType":"Bearer","expiresAt":expires,"user":map[string]any{"id":id,"email":email,"phone":phone}})
